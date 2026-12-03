@@ -5,6 +5,11 @@
     <!-- Para conectarse al backend -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Cámara para la foto del producto y del perfil (AP-20). required=false: la app igual se instala
+         en un teléfono sin cámara; ahí se usa la galería. -->
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-permission android:name="android.permission.CAMERA" />
+
     <!-- usesCleartextTraffic: el backend local usa http (sin https), que Android bloquea por defecto -->
     <application
         android:usesCleartextTraffic="true"
@@ -21,6 +26,18 @@
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
             android:value="barcode_ui" />
+
+        <!-- FileProvider: entrega a la app de cámara una dirección content:// donde guardar la foto,
+             sin abrir nuestras carpetas al resto del teléfono (AP-21). Las carpetas están en xml/rutas_fotos.xml -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/rutas_fotos" />
+        </provider>
 
         <activity
             android:name=".MainActivity"
