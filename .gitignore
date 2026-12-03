@@ -14,3 +14,8 @@ backend/.idea/
 backend/uploads/
 
 .DS_Store
+
+# Firma del APK release (AP-25): NUNCA subir el keystore ni sus claves
+*.jks
+*.keystore
+app/keystore.properties

@@ -17,6 +17,13 @@ val propiedadesLocales = Properties().apply {
 }
 val urlApi: String = propiedadesLocales.getProperty("urlApi") ?: "http://10.0.2.2:8080/"
 
+// Firma del APK release (AP-25). Las claves están en keystore.properties, junto al keystore,
+// y ninguno de los dos se sube al repositorio. Si el archivo no existe, el release queda sin firmar.
+val archivoFirma = rootProject.file("keystore.properties")
+val firma = Properties().apply {
+    if (archivoFirma.exists()) archivoFirma.inputStream().use { load(it) }
+}
+
 android {
     namespace = "com.aleyleo.app"
     compileSdk {
@@ -27,8 +34,8 @@ android {
         applicationId = "com.aleyleo.app"
         minSdk = 26 // Android 8.0: permite probar en casi cualquier teléfono
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.75"
+        versionCode = 2
+        versionName = "1.0" // entrega final: conectada al backend
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -36,8 +43,22 @@ android {
         buildConfigField("String", "URL_BASE", "\"$urlApi\"")
     }
 
+    signingConfigs {
+        create("release") {
+            if (archivoFirma.exists()) {
+                storeFile = rootProject.file(firma.getProperty("storeFile"))
+                storePassword = firma.getProperty("storePassword")
+                keyAlias = firma.getProperty("keyAlias")
+                keyPassword = firma.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (archivoFirma.exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
