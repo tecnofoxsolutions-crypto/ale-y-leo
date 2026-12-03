@@ -37,6 +37,8 @@ class SecurityConfig(
                 it.requestMatchers(HttpMethod.POST, "/api/auth/registro", "/api/auth/login").permitAll()
                 it.requestMatchers(HttpMethod.GET, "/api/categorias", "/api/artesanias", "/api/artesanias/**").permitAll()
                 it.requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
+                // Documentación de la API (BE-19): Swagger UI y el JSON de OpenAPI.
+                it.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                 it.requestMatchers("/error").permitAll()
                 // Solo la admin.
                 it.requestMatchers("/api/admin/**").hasRole("ADMIN")

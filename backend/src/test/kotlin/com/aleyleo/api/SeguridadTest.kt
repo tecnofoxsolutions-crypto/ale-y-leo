@@ -129,4 +129,16 @@ class SeguridadTest {
         assertTrue(hash.startsWith("\$2a\$"))
         assertTrue(passwordEncoder.matches("Cliente123", hash))
     }
+
+    // BE-19: la documentación de Swagger es pública y lista los endpoints reales.
+    @Test
+    fun swaggerEsPublicoYListaLosEndpoints() {
+        mvc.get("/v3/api-docs").andExpect {
+            status { isOk() }
+            jsonPath("$.paths['/api/auth/login']") { exists() }
+            jsonPath("$.paths['/api/admin/pedidos/{id}/estado']") { exists() }
+            jsonPath("$.paths['/uploads/{archivo}']") { exists() } // el 27: agregado a mano en OpenApiConfig
+        }
+        mvc.get("/swagger-ui.html").andExpect { status { is3xxRedirection() } }
+    }
 }
