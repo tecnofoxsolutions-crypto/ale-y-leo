@@ -1,3 +1,4 @@
+import java.net.URI
 import java.util.Properties
 
 plugins {
@@ -16,6 +17,13 @@ val propiedadesLocales = Properties().apply {
     if (archivo.exists()) archivo.inputStream().use { load(it) }
 }
 val urlApi: String = propiedadesLocales.getProperty("urlApi") ?: "http://10.0.2.2:8080/"
+
+// La app solo permite http hacia los servidores de res/xml/network_security_config.xml.
+// Si urlApi apunta a otra IP, la app no podría conectarse: mejor que la compilación avise.
+val hostApi: String = URI(urlApi).host
+check(file("src/main/res/xml/network_security_config.xml").readText().contains(">$hostApi<")) {
+    "La IP $hostApi de urlApi no está en res/xml/network_security_config.xml: agrégala como <domain>."
+}
 
 // Firma del APK release (AP-25). Las claves están en keystore.properties, junto al keystore,
 // y ninguno de los dos se sube al repositorio. Si el archivo no existe, el release queda sin firmar.
