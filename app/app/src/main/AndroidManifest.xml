@@ -10,6 +10,11 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
 
+    <!-- Ubicación para el botón "Usar mi ubicación" en Registro y Checkout (AP-22).
+         COARSE basta para la comuna; FINE da la calle exacta si el usuario lo permite. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
     <!-- usesCleartextTraffic: el backend local usa http (sin https), que Android bloquea por defecto -->
     <application
         android:usesCleartextTraffic="true"

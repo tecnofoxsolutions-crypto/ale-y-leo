@@ -118,6 +118,9 @@ dependencies {
     // Fotos del catálogo desde el servidor
     implementation(libs.coil.compose)
 
+    // GPS: ubicación actual para llenar la dirección (AP-22)
+    implementation(libs.play.services.location)
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

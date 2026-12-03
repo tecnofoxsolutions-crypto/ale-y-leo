@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.aleyleo.app.view.componentes.BotonUbicacion
 import com.aleyleo.app.view.componentes.CampoTexto
 import com.aleyleo.app.view.componentes.PantallaBase
 import com.aleyleo.app.viewmodel.RegistroViewModel
@@ -34,6 +35,11 @@ fun RegistroScreen(
         CampoTexto(f.email, registroViewModel::cambiarEmail, "Email", e.email, KeyboardType.Email)
         CampoTexto(f.telefono, registroViewModel::cambiarTelefono, "Teléfono (ej: +56912345678)", e.telefono, KeyboardType.Phone)
         // El botón "Usar mi ubicación" (GPS) llega en la entrega final (HU-18).
+        // GPS (AP-22): llena dirección y comuna; igual se pueden escribir o corregir a mano.
+        BotonUbicacion(onEncontrada = { lugar ->
+            if (lugar.direccion.isNotBlank()) registroViewModel.cambiarDireccion(lugar.direccion)
+            if (lugar.comuna.isNotBlank()) registroViewModel.cambiarComuna(lugar.comuna)
+        })
         CampoTexto(f.direccion, registroViewModel::cambiarDireccion, "Dirección", e.direccion)
         CampoTexto(f.comuna, registroViewModel::cambiarComuna, "Comuna", e.comuna)
         CampoTexto(f.password, registroViewModel::cambiarPassword, "Contraseña (mínimo 8 caracteres)", e.password, esPassword = true)

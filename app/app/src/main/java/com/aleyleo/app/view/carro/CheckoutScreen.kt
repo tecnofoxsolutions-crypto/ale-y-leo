@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aleyleo.app.view.componentes.LineaResumen
+import com.aleyleo.app.view.componentes.BotonUbicacion
 import com.aleyleo.app.view.componentes.PantallaBase
 import com.aleyleo.app.view.componentes.ResumenCompra
 import com.aleyleo.app.viewmodel.CheckoutViewModel
@@ -44,6 +45,12 @@ fun CheckoutScreen(
         )
 
         Text("Despacho", style = MaterialTheme.typography.titleMedium)
+
+        // GPS (AP-22): llena dirección y comuna con la ubicación actual; se pueden corregir a mano.
+        BotonUbicacion(onEncontrada = { lugar ->
+            if (lugar.direccion.isNotBlank()) checkoutViewModel.cambiarDireccion(lugar.direccion)
+            if (lugar.comuna.isNotBlank()) checkoutViewModel.cambiarComuna(lugar.comuna)
+        })
 
         OutlinedTextField(
             value = formulario.direccion,
