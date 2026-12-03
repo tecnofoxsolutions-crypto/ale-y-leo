@@ -5,6 +5,7 @@ import com.aleyleo.api.common.ConflictoException
 import com.aleyleo.api.common.NoEncontradoException
 import com.aleyleo.api.common.StockInsuficienteException
 import com.aleyleo.api.config.JwtService
+import com.aleyleo.api.pedido.EstadoPedido
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.NotBlank
@@ -16,13 +17,17 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.RequestPart
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.multipart.MultipartFile
 
 // BE-06: cada error responde con el formato ApiError y el código HTTP de la sección 6.2.
 // Usa un controller solo de prueba; los filtros de seguridad se desactivan (los prueba SeguridadTest).
@@ -40,10 +45,22 @@ class ManejoErroresTest {
         val precio: Int?
     )
 
+    data class DtoEstado(val estado: EstadoPedido?)
+
     @RestController
     class ControladorPrueba {
         @PostMapping("/prueba")
         fun crear(@Valid @RequestBody dto: DtoPrueba) = dto
+
+        // BE-20: rutas para probar parámetros obligatorios, enums y subidas.
+        @GetMapping("/prueba-parametro")
+        fun conParametro(@RequestParam q: String) = q
+
+        @PostMapping("/prueba-estado")
+        fun conEstado(@RequestBody dto: DtoEstado) = dto
+
+        @PostMapping("/prueba-archivo")
+        fun subir(@RequestPart("archivo") archivo: MultipartFile) = archivo.size
 
         @GetMapping("/prueba/{id}")
         fun obtener(@PathVariable id: Long): String = when (id) {
@@ -121,6 +138,59 @@ class ManejoErroresTest {
         mvc.get("/prueba/abc").andExpect {
             status { isBadRequest() }
             jsonPath("$.error") { value("PARAMETRO_INVALIDO") }
+        }
+    }
+
+    // ---------- BE-20: errores del cliente que antes respondían 500 ----------
+
+    @Test
+    fun cuerpoQueNoEsJsonResponde415() {
+        mvc.post("/prueba") {
+            contentType = MediaType.TEXT_PLAIN
+            content = "hola"
+        }.andExpect {
+            status { isUnsupportedMediaType() }
+            jsonPath("$.error") { value("TIPO_NO_SOPORTADO") }
+        }
+    }
+
+    @Test
+    fun metodoEquivocadoResponde405() {
+        mvc.delete("/prueba").andExpect {
+            status { isMethodNotAllowed() }
+            jsonPath("$.error") { value("METODO_NO_PERMITIDO") }
+            jsonPath("$.mensaje") { value("El método DELETE no está permitido en esta ruta") }
+        }
+    }
+
+    @Test
+    fun faltaParametroResponde400() {
+        mvc.get("/prueba-parametro").andExpect {
+            status { isBadRequest() }
+            jsonPath("$.mensaje") { value("Falta el parámetro 'q'") }
+        }
+    }
+
+    @Test
+    fun enumInvalidoNombraElCampo() {
+        mvc.post("/prueba-estado") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{ "estado": "VOLANDO" }"""
+        }.andExpect {
+            status { isBadRequest() }
+            jsonPath("$.error") { value("JSON_INVALIDO") }
+            jsonPath("$.mensaje") { value("El campo 'estado' tiene un valor no válido") }
+        }
+    }
+
+    @Test
+    fun subidaSinMultipartResponde400() {
+        mvc.post("/prueba-archivo") {
+            contentType = MediaType.APPLICATION_JSON
+            content = "{}"
+        }.andExpect {
+            status { isBadRequest() }
+            jsonPath("$.error") { value("ARCHIVO_INVALIDO") }
         }
     }
 }

@@ -47,6 +47,10 @@ class PerfilTest {
         assertNotNull(validarNombre("  "))
         assertNotNull(validarPassword("1234567"))
         assertNull(validarPassword("Secreta123"))
+        // BE-20: máximo 72 bytes, igual que el backend (40 letras ñ son 80 bytes).
+        assertNotNull(validarPassword("a".repeat(73)))
+        assertNotNull(validarPassword("ñ".repeat(40)))
+        assertNull(validarPassword("a".repeat(72)))
     }
 
     @Test

@@ -69,6 +69,18 @@ class AuthTest {
         }
     }
 
+    // BE-20: BCrypt acepta hasta 72 bytes. Antes una contraseña más larga terminaba en un error 500.
+    @Test
+    fun registroConPasswordDemasiadoLargaResponde400() {
+        registrar(registroJson(password = "a".repeat(73))).andExpect {
+            status { isBadRequest() }
+            jsonPath("$.campos.password") { value("La contraseña tiene máximo 72 caracteres") }
+        }
+        // 40 letras ñ son 40 caracteres, pero 80 bytes: también se rechaza.
+        registrar(registroJson(password = "ñ".repeat(40))).andExpect { status { isBadRequest() } }
+        registrar(registroJson(password = "a".repeat(72))).andExpect { status { isCreated() } }
+    }
+
     @Test
     fun registroValidaTodosLosCampos() {
         registrar(

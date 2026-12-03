@@ -39,8 +39,13 @@ fun validarComuna(comuna: String): String? {
     return if (comuna.isBlank()) "Ingresa tu comuna" else null
 }
 
+// Máximo 72 bytes: es lo que acepta BCrypt en el backend (una "ñ" o una tilde ocupan 2).
 fun validarPassword(password: String): String? {
-    return if (password.length < 8) "La contraseña debe tener al menos 8 caracteres" else null
+    return when {
+        password.length < 8 -> "La contraseña debe tener al menos 8 caracteres"
+        password.toByteArray(Charsets.UTF_8).size > 72 -> "La contraseña tiene máximo 72 caracteres"
+        else -> null
+    }
 }
 
 // RUT chileno con dígito verificador (módulo 11). Acepta "12.345.678-5" o "123456785".

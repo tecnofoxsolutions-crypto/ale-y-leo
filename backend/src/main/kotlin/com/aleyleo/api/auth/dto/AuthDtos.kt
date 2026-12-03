@@ -1,5 +1,6 @@
 package com.aleyleo.api.auth.dto
 
+import com.aleyleo.api.common.PasswordLargoMaximo
 import com.aleyleo.api.common.RutValido
 import com.aleyleo.api.common.TelefonoChileno
 import com.aleyleo.api.usuario.Rol
@@ -38,6 +39,7 @@ data class RegistroRequest(
 
     @field:NotBlank(message = "La contraseña es obligatoria")
     @field:Size(min = 8, message = "La contraseña debe tener al menos 8 caracteres")
+    @field:PasswordLargoMaximo
     val password: String?
 )
 

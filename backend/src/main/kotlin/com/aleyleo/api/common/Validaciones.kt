@@ -80,3 +80,25 @@ annotation class TelefonoChileno(
 class TelefonoValidator : ConstraintValidator<TelefonoChileno, String> {
     override fun isValid(valor: String?, context: ConstraintValidatorContext) = valor.isNullOrBlank() || telefonoValido(valor)
 }
+
+// ---------- Contraseña ----------
+
+// BCrypt usa como máximo 72 bytes, y Spring Security rechaza las contraseñas más largas con una
+// excepción (que llegaba al cliente como error 500). Se cuenta en bytes: una "ñ" o una tilde ocupan 2.
+const val MAX_BYTES_PASSWORD = 72
+
+fun passwordCabeEnBcrypt(password: String?): Boolean =
+    password == null || password.toByteArray(Charsets.UTF_8).size <= MAX_BYTES_PASSWORD
+
+@Target(AnnotationTarget.FIELD)
+@Retention(AnnotationRetention.RUNTIME)
+@Constraint(validatedBy = [PasswordBcryptValidator::class])
+annotation class PasswordLargoMaximo(
+    val message: String = "La contraseña tiene máximo 72 caracteres",
+    val groups: Array<KClass<*>> = [],
+    val payload: Array<KClass<out Payload>> = []
+)
+
+class PasswordBcryptValidator : ConstraintValidator<PasswordLargoMaximo, String> {
+    override fun isValid(valor: String?, context: ConstraintValidatorContext) = passwordCabeEnBcrypt(valor)
+}

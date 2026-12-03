@@ -2,13 +2,18 @@ package com.aleyleo.api.common
 
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
+import com.fasterxml.jackson.databind.exc.InvalidFormatException
 import org.springframework.http.ResponseEntity
+import org.springframework.web.HttpMediaTypeNotSupportedException
+import org.springframework.web.HttpRequestMethodNotSupportedException
+import org.springframework.web.bind.MissingServletRequestParameterException
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.multipart.MaxUploadSizeExceededException
+import org.springframework.web.multipart.MultipartException
 import org.springframework.web.multipart.support.MissingServletRequestPartException
 import org.springframework.web.servlet.resource.NoResourceFoundException
 
@@ -27,9 +32,29 @@ class GlobalExceptionHandler {
     }
 
     // 400: el JSON viene mal formado o con un tipo incorrecto (por ejemplo, texto en un número).
+    // Si se sabe qué campo trae el valor equivocado (por ejemplo "estado": "VOLANDO"), se nombra.
     @ExceptionHandler(HttpMessageNotReadableException::class)
-    fun jsonInvalido(e: HttpMessageNotReadableException): ResponseEntity<ApiError> =
-        responder(HttpStatus.BAD_REQUEST, "JSON_INVALIDO", "El cuerpo de la petición no es un JSON válido")
+    fun jsonInvalido(e: HttpMessageNotReadableException): ResponseEntity<ApiError> {
+        val campo = (e.cause as? InvalidFormatException)?.path?.lastOrNull()?.fieldName
+        val mensaje = if (campo != null) "El campo '$campo' tiene un valor no válido"
+        else "El cuerpo de la petición no es un JSON válido"
+        return responder(HttpStatus.BAD_REQUEST, "JSON_INVALIDO", mensaje)
+    }
+
+    // 415: se envió otro tipo de contenido (por ejemplo texto plano) donde se espera JSON (BE-20).
+    @ExceptionHandler(HttpMediaTypeNotSupportedException::class)
+    fun tipoNoSoportado(e: HttpMediaTypeNotSupportedException): ResponseEntity<ApiError> =
+        responder(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "TIPO_NO_SOPORTADO", "Esta ruta espera el cuerpo en formato JSON")
+
+    // 405: la ruta existe, pero no con ese método (por ejemplo DELETE donde solo hay GET) (BE-20).
+    @ExceptionHandler(HttpRequestMethodNotSupportedException::class)
+    fun metodoNoPermitido(e: HttpRequestMethodNotSupportedException): ResponseEntity<ApiError> =
+        responder(HttpStatus.METHOD_NOT_ALLOWED, "METODO_NO_PERMITIDO", "El método ${e.method} no está permitido en esta ruta")
+
+    // 400: falta un parámetro obligatorio de la URL (BE-20).
+    @ExceptionHandler(MissingServletRequestParameterException::class)
+    fun faltaParametro(e: MissingServletRequestParameterException): ResponseEntity<ApiError> =
+        responder(HttpStatus.BAD_REQUEST, "PARAMETRO_INVALIDO", "Falta el parámetro '${e.parameterName}'")
 
     // 400: un parámetro de la URL con un tipo incorrecto (por ejemplo, /api/artesanias/abc).
     @ExceptionHandler(MethodArgumentTypeMismatchException::class)
@@ -49,6 +74,12 @@ class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException::class)
     fun archivoMuyGrande(e: MaxUploadSizeExceededException): ResponseEntity<ApiError> =
         responder(HttpStatus.BAD_REQUEST, "ARCHIVO_INVALIDO", "La imagen pesa más de 5 MB")
+
+    // 400: la subida no viene como multipart/form-data (BE-20). MaxUploadSizeExceededException
+    // también es una MultipartException, pero Spring usa el handler más específico (el de arriba).
+    @ExceptionHandler(MultipartException::class)
+    fun noEsMultipart(e: MultipartException): ResponseEntity<ApiError> =
+        responder(HttpStatus.BAD_REQUEST, "ARCHIVO_INVALIDO", "La imagen se envía como multipart/form-data en el campo 'archivo'")
 
     @ExceptionHandler(MissingServletRequestPartException::class)
     fun faltaArchivo(e: MissingServletRequestPartException): ResponseEntity<ApiError> =
