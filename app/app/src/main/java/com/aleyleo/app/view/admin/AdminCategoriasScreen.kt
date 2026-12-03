@@ -33,6 +33,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aleyleo.app.model.Categoria
 import com.aleyleo.app.model.ResultadoCatalogo
 import com.aleyleo.app.view.componentes.CampoTexto
+import com.aleyleo.app.view.componentes.ContenidoConEstado
 import com.aleyleo.app.view.componentes.PantallaBase
 import com.aleyleo.app.viewmodel.AdminCategoriasViewModel
 import com.aleyleo.app.viewmodel.FilaCategoria
@@ -44,6 +45,7 @@ fun AdminCategoriasScreen(
     adminCategoriasViewModel: AdminCategoriasViewModel = viewModel()
 ) {
     val filas by adminCategoriasViewModel.filas.collectAsStateWithLifecycle()
+    val estado by adminCategoriasViewModel.estado.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -73,26 +75,33 @@ fun AdminCategoriasScreen(
             )
         }
     ) {
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(bottom = 88.dp)
+        // Ruedita mientras carga, o error con "Reintentar" si el backend no responde (AP-15).
+        ContenidoConEstado(
+            estado = estado,
+            hayDatos = filas.isNotEmpty(),
+            onReintentar = { adminCategoriasViewModel.cargar() }
         ) {
-            items(filas, key = { it.categoria.id }) { fila ->
-                FilaCategoriaCard(
-                    fila = fila,
-                    onEditar = { enDialogo = fila.categoria },
-                    onCambiarActivo = {
-                        scope.launch {
-                            when (val resultado = adminCategoriasViewModel.cambiarActivo(fila.categoria)) {
-                                // Si tiene artesanías activas el backend responde 409 y se muestra su mensaje.
-                                is ResultadoCatalogo.Error -> avisar(resultado.mensaje, largo = true)
-                                is ResultadoCatalogo.Exito -> avisar(
-                                    if (fila.categoria.activo) "Categoría desactivada" else "Categoría activada"
-                                )
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = 88.dp)
+            ) {
+                items(filas, key = { it.categoria.id }) { fila ->
+                    FilaCategoriaCard(
+                        fila = fila,
+                        onEditar = { enDialogo = fila.categoria },
+                        onCambiarActivo = {
+                            scope.launch {
+                                when (val resultado = adminCategoriasViewModel.cambiarActivo(fila.categoria)) {
+                                    // Si tiene artesanías activas el backend responde 409 y se muestra su mensaje.
+                                    is ResultadoCatalogo.Error -> avisar(resultado.mensaje, largo = true)
+                                    is ResultadoCatalogo.Exito -> avisar(
+                                        if (fila.categoria.activo) "Categoría desactivada" else "Categoría activada"
+                                    )
+                                }
                             }
                         }
-                    }
-                )
+                    )
+                }
             }
         }
     }

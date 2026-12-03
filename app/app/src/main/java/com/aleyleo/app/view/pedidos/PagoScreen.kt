@@ -23,6 +23,7 @@ import com.aleyleo.app.model.EstadoPedido
 import com.aleyleo.app.model.ResultadoPedido
 import com.aleyleo.app.util.formatoClp
 import com.aleyleo.app.view.componentes.ChipEstado
+import com.aleyleo.app.view.componentes.ContenidoConEstado
 import com.aleyleo.app.view.componentes.EstadoVacio
 import com.aleyleo.app.view.componentes.LineaResumen
 import com.aleyleo.app.view.componentes.PantallaBase
@@ -46,7 +47,13 @@ fun PagoScreen(
     val scope = rememberCoroutineScope() // pagar y cancelar esperan al backend
 
     if (pedido == null) {
-        PantallaBase(titulo = "Pago") { EstadoVacio(mensaje = "No encontramos este pedido") }
+        val estado by pedidosViewModel.estado.collectAsStateWithLifecycle()
+        PantallaBase(titulo = "Pago") {
+            // Si todavía carga o el backend falló, se muestra eso en vez de "no encontramos" (AP-15).
+            ContenidoConEstado(estado, hayDatos = false, onReintentar = { pedidosViewModel.cargar() }) {
+                EstadoVacio(mensaje = "No encontramos este pedido")
+            }
+        }
         return
     }
 

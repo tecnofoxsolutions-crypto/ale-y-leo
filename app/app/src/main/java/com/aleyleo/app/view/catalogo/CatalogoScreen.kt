@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aleyleo.app.model.Categoria
+import com.aleyleo.app.view.componentes.ContenidoConEstado
 import com.aleyleo.app.view.componentes.EstadoVacio
 import com.aleyleo.app.view.componentes.PantallaBase
 import com.aleyleo.app.view.componentes.TarjetaArtesania
@@ -54,6 +55,7 @@ fun CatalogoScreen(
     val uiState by catalogoViewModel.uiState.collectAsStateWithLifecycle()
     val idsFavoritos by favoritosViewModel.idsFavoritos.collectAsStateWithLifecycle()
     val busqueda by catalogoViewModel.busqueda.collectAsStateWithLifecycle()
+    val estado by catalogoViewModel.estado.collectAsStateWithLifecycle()
 
     // Al cambiar el chip o la búsqueda, la grilla vuelve al principio.
     val estadoGrilla = rememberLazyGridState()
@@ -115,23 +117,30 @@ fun CatalogoScreen(
             onSeleccionar = { catalogoViewModel.seleccionarCategoria(it) }
         )
 
-        if (uiState.artesanias.isEmpty()) {
-            EstadoVacio(mensaje = "No encontramos artesanías con ese filtro", ilustracion = R.drawable.ilustracion_lupa)
-        } else {
-            // Grilla de 2 columnas que solo dibuja las tarjetas visibles (lazy).
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                state = estadoGrilla,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(uiState.artesanias, key = { it.id }) { artesania ->
-                    TarjetaArtesania(
-                        artesania = artesania,
-                        esFavorito = artesania.id in idsFavoritos,
-                        onClick = { onVerDetalle(artesania.id) },
-                        onFavoritoClick = { favoritosViewModel.alternarFavorito(artesania) }
-                    )
+        // Ruedita mientras carga, o error con "Reintentar" si el backend no responde (AP-15).
+        ContenidoConEstado(
+            estado = estado,
+            hayDatos = uiState.categorias.isNotEmpty(),
+            onReintentar = { catalogoViewModel.cargar() }
+        ) {
+            if (uiState.artesanias.isEmpty()) {
+                EstadoVacio(mensaje = "No encontramos artesanías con ese filtro", ilustracion = R.drawable.ilustracion_lupa)
+            } else {
+                // Grilla de 2 columnas que solo dibuja las tarjetas visibles (lazy).
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    state = estadoGrilla,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(uiState.artesanias, key = { it.id }) { artesania ->
+                        TarjetaArtesania(
+                            artesania = artesania,
+                            esFavorito = artesania.id in idsFavoritos,
+                            onClick = { onVerDetalle(artesania.id) },
+                            onFavoritoClick = { favoritosViewModel.alternarFavorito(artesania) }
+                        )
+                    }
                 }
             }
         }

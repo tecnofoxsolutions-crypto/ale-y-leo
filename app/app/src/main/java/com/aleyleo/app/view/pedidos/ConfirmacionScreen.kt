@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aleyleo.app.view.componentes.ChipEstado
+import com.aleyleo.app.view.componentes.ContenidoConEstado
 import com.aleyleo.app.view.componentes.EstadoVacio
 import com.aleyleo.app.view.componentes.LineaResumen
 import com.aleyleo.app.view.componentes.PantallaBase
@@ -35,11 +36,15 @@ fun ConfirmacionScreen(
     pedidosViewModel: PedidosViewModel = viewModel()
 ) {
     val pedidos by pedidosViewModel.pedidos.collectAsStateWithLifecycle()
+    val estadoCarga by pedidosViewModel.estado.collectAsStateWithLifecycle()
     val pedido = pedidos.find { it.id == pedidoId }
 
     PantallaBase(titulo = "¡Pedido pagado!") {
         if (pedido == null) {
-            EstadoVacio(mensaje = "No encontramos este pedido")
+            // Si todavía carga o el backend falló, se muestra eso en vez de "no encontramos" (AP-15).
+            ContenidoConEstado(estadoCarga, hayDatos = false, onReintentar = { pedidosViewModel.cargar() }) {
+                EstadoVacio(mensaje = "No encontramos este pedido")
+            }
             return@PantallaBase
         }
 

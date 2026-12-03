@@ -24,6 +24,7 @@ import com.aleyleo.app.model.EstadoPedido
 import com.aleyleo.app.model.ResultadoPedido
 import com.aleyleo.app.util.formatoFecha
 import com.aleyleo.app.view.componentes.ChipEstado
+import com.aleyleo.app.view.componentes.ContenidoConEstado
 import com.aleyleo.app.view.componentes.EstadoVacio
 import com.aleyleo.app.view.componentes.LineaResumen
 import com.aleyleo.app.view.componentes.PantallaBase
@@ -40,6 +41,7 @@ fun AdminDetallePedidoScreen(
     adminPedidosViewModel: AdminPedidosViewModel = viewModel()
 ) {
     val pedidos by adminPedidosViewModel.pedidos.collectAsStateWithLifecycle()
+    val estadoCarga by adminPedidosViewModel.estado.collectAsStateWithLifecycle()
     val pedido = pedidos.find { it.id == pedidoId }
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -63,7 +65,10 @@ fun AdminDetallePedidoScreen(
 
     PantallaBase(titulo = "Detalle del pedido", onVolver = onVolver, snackbarHostState = snackbarHostState) {
         if (pedido == null) {
-            EstadoVacio(mensaje = "No encontramos este pedido")
+            // Si todavía carga o el backend falló, se muestra eso en vez de "no encontramos" (AP-15).
+            ContenidoConEstado(estadoCarga, hayDatos = false, onReintentar = { adminPedidosViewModel.cargar() }) {
+                EstadoVacio(mensaje = "No encontramos este pedido")
+            }
             return@PantallaBase
         }
         val cliente = pedido.cliente // el backend lo envía en los pedidos de la admin

@@ -25,6 +25,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import com.aleyleo.app.ui.theme.Dimens
+import com.aleyleo.app.model.EstadoDatos
 
 // Los tres estados visuales de una pantalla con datos: vacío, cargando y error.
 
@@ -77,7 +78,7 @@ fun EstadoCarga(modifier: Modifier = Modifier) {
     }
 }
 
-// Se usará en la entrega final, cuando falle la conexión con el backend.
+// Cuando falla la conexión con el backend (o responde un error): mensaje y botón "Reintentar".
 @Composable
 fun EstadoError(
     mensaje: String,
@@ -105,6 +106,25 @@ fun EstadoError(
         Button(onClick = onReintentar) {
             Text("Reintentar")
         }
+    }
+}
+
+// Decide qué mostrar en una pantalla con datos del backend (AP-15):
+// - si todavía no hay datos: la ruedita mientras carga, o el error con "Reintentar" si falló;
+// - si ya hay datos (por ejemplo, venían de la pantalla anterior): se muestran aunque se estén recargando.
+// El estado vacío lo resuelve cada pantalla dentro de "contenido", porque el mensaje cambia.
+@Composable
+fun ContenidoConEstado(
+    estado: EstadoDatos,
+    hayDatos: Boolean,
+    onReintentar: () -> Unit,
+    contenido: @Composable () -> Unit
+) {
+    when {
+        hayDatos -> contenido()
+        estado is EstadoDatos.Cargando -> EstadoCarga()
+        estado is EstadoDatos.Error -> EstadoError(mensaje = estado.mensaje, onReintentar = onReintentar)
+        else -> contenido() // Listo, pero vacío: la pantalla muestra su EstadoVacio
     }
 }
 

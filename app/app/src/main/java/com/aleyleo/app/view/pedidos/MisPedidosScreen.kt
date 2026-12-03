@@ -23,6 +23,7 @@ import com.aleyleo.app.model.Pedido
 import com.aleyleo.app.util.formatoClp
 import com.aleyleo.app.util.formatoFecha
 import com.aleyleo.app.view.componentes.ChipEstado
+import com.aleyleo.app.view.componentes.ContenidoConEstado
 import com.aleyleo.app.view.componentes.EstadoVacio
 import com.aleyleo.app.view.componentes.PantallaBase
 import com.aleyleo.app.viewmodel.PedidosViewModel
@@ -35,17 +36,25 @@ fun MisPedidosScreen(
     pedidosViewModel: PedidosViewModel = viewModel()
 ) {
     val misPedidos by pedidosViewModel.misPedidos.collectAsStateWithLifecycle()
+    val estado by pedidosViewModel.estado.collectAsStateWithLifecycle()
 
     PantallaBase(titulo = "Mis pedidos", desplazable = false) {
-        if (misPedidos.isEmpty()) {
-            EstadoVacio(
-                mensaje = "Aún no tienes pedidos.\nCuando compres algo, lo verás aquí.",
-                ilustracion = R.drawable.ilustracion_carrete
-            )
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(misPedidos, key = { it.id }) { pedido ->
-                    FilaPedido(pedido = pedido, onClick = { onVerPedido(pedido.id) })
+        // Ruedita mientras carga, o error con "Reintentar" si el backend no responde (AP-15).
+        ContenidoConEstado(
+            estado = estado,
+            hayDatos = misPedidos.isNotEmpty(),
+            onReintentar = { pedidosViewModel.cargar() }
+        ) {
+            if (misPedidos.isEmpty()) {
+                EstadoVacio(
+                    mensaje = "Aún no tienes pedidos.\nCuando compres algo, lo verás aquí.",
+                    ilustracion = R.drawable.ilustracion_carrete
+                )
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(misPedidos, key = { it.id }) { pedido ->
+                        FilaPedido(pedido = pedido, onClick = { onVerPedido(pedido.id) })
+                    }
                 }
             }
         }

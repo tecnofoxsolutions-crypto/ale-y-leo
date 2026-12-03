@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aleyleo.app.util.formatoClp
 import com.aleyleo.app.view.componentes.BotonFavorito
+import com.aleyleo.app.view.componentes.ContenidoConEstado
 import com.aleyleo.app.view.componentes.EstadoVacio
 import com.aleyleo.app.view.componentes.EtiquetaAgotado
 import com.aleyleo.app.view.componentes.ImagenArtesania
@@ -62,8 +63,12 @@ fun DetalleArtesaniaScreen(
     val scope = rememberCoroutineScope()
 
     if (artesania == null) {
+        val estado by catalogoViewModel.estado.collectAsStateWithLifecycle()
         PantallaBase(titulo = "Detalle", onVolver = onVolver) {
-            EstadoVacio(mensaje = "No encontramos esta artesanía")
+            // Si todavía carga o el backend falló, se muestra eso en vez de "no encontramos" (AP-15).
+            ContenidoConEstado(estado, hayDatos = false, onReintentar = { catalogoViewModel.cargar() }) {
+                EstadoVacio(mensaje = "No encontramos esta artesanía")
+            }
         }
         return
     }

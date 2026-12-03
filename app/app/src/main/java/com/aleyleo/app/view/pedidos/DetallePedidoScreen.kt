@@ -23,6 +23,7 @@ import com.aleyleo.app.model.EstadoPedido
 import com.aleyleo.app.model.ResultadoPedido
 import com.aleyleo.app.util.formatoFecha
 import com.aleyleo.app.view.componentes.ChipEstado
+import com.aleyleo.app.view.componentes.ContenidoConEstado
 import com.aleyleo.app.view.componentes.EstadoVacio
 import com.aleyleo.app.view.componentes.LineaResumen
 import com.aleyleo.app.view.componentes.PantallaBase
@@ -38,6 +39,7 @@ fun DetallePedidoScreen(
     pedidosViewModel: PedidosViewModel = viewModel()
 ) {
     val pedidos by pedidosViewModel.pedidos.collectAsStateWithLifecycle()
+    val estadoCarga by pedidosViewModel.estado.collectAsStateWithLifecycle()
     val sesion by pedidosViewModel.sesion.collectAsStateWithLifecycle()
 
     // Un cliente solo ve sus propios pedidos (el backend solo le envía los suyos).
@@ -49,7 +51,10 @@ fun DetallePedidoScreen(
 
     PantallaBase(titulo = "Detalle del pedido", onVolver = onVolver) {
         if (pedido == null) {
-            EstadoVacio(mensaje = "No encontramos este pedido")
+            // Si todavía carga o el backend falló, se muestra eso en vez de "no encontramos" (AP-15).
+            ContenidoConEstado(estadoCarga, hayDatos = false, onReintentar = { pedidosViewModel.cargar() }) {
+                EstadoVacio(mensaje = "No encontramos este pedido")
+            }
             return@PantallaBase
         }
 

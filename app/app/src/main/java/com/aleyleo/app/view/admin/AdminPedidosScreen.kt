@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aleyleo.app.model.EstadoPedido
+import com.aleyleo.app.view.componentes.ContenidoConEstado
 import com.aleyleo.app.view.componentes.EstadoVacio
 import com.aleyleo.app.view.componentes.PantallaBase
 import com.aleyleo.app.view.pedidos.FilaPedido
@@ -30,6 +31,7 @@ fun AdminPedidosScreen(
     adminPedidosViewModel: AdminPedidosViewModel = viewModel()
 ) {
     val uiState by adminPedidosViewModel.uiState.collectAsStateWithLifecycle()
+    val estado by adminPedidosViewModel.estado.collectAsStateWithLifecycle()
     val estadoLista = rememberLazyListState()
 
     // Al cambiar de chip, la lista vuelve arriba.
@@ -62,19 +64,26 @@ fun AdminPedidosScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        if (uiState.pedidos.isEmpty()) {
-            EstadoVacio(
-                mensaje = "No hay pedidos en este estado",
-                ilustracion = R.drawable.ilustracion_carrete
-            )
-        } else {
-            LazyColumn(state = estadoLista, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(uiState.pedidos, key = { it.id }) { pedido ->
-                    FilaPedido(
-                        pedido = pedido,
-                        onClick = { onVerPedido(pedido.id) },
-                        subtitulo = pedido.cliente?.nombreCompleto
-                    )
+        // Ruedita mientras carga, o error con "Reintentar" si el backend no responde (AP-15).
+        ContenidoConEstado(
+            estado = estado,
+            hayDatos = uiState.total > 0,
+            onReintentar = { adminPedidosViewModel.cargar() }
+        ) {
+            if (uiState.pedidos.isEmpty()) {
+                EstadoVacio(
+                    mensaje = "No hay pedidos en este estado",
+                    ilustracion = R.drawable.ilustracion_carrete
+                )
+            } else {
+                LazyColumn(state = estadoLista, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(uiState.pedidos, key = { it.id }) { pedido ->
+                        FilaPedido(
+                            pedido = pedido,
+                            onClick = { onVerPedido(pedido.id) },
+                            subtitulo = pedido.cliente?.nombreCompleto
+                        )
+                    }
                 }
             }
         }

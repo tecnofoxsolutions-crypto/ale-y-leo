@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aleyleo.app.model.Artesania
 import com.aleyleo.app.util.formatoClp
+import com.aleyleo.app.view.componentes.ContenidoConEstado
 import com.aleyleo.app.view.componentes.EstadoVacio
 import com.aleyleo.app.view.componentes.ImagenArtesania
 import com.aleyleo.app.view.componentes.PantallaBase
@@ -47,6 +48,7 @@ fun AdminProductosScreen(
 ) {
     val productos by adminProductosViewModel.productos.collectAsStateWithLifecycle()
     val busqueda by adminProductosViewModel.busqueda.collectAsStateWithLifecycle()
+    val estado by adminProductosViewModel.estado.collectAsStateWithLifecycle()
 
     PantallaBase(
         titulo = "Productos",
@@ -75,20 +77,27 @@ fun AdminProductosScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
-        if (productos.isEmpty()) {
-            EstadoVacio(mensaje = "No hay artesanías que coincidan", ilustracion = R.drawable.ilustracion_lupa)
-        } else {
-            // Espacio abajo para que el botón "Nuevo" no tape la última fila.
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = 88.dp)
-            ) {
-                items(productos, key = { it.id }) { artesania ->
-                    FilaProducto(
-                        artesania = artesania,
-                        categoria = adminProductosViewModel.nombreCategoria(artesania.categoriaId),
-                        onClick = { onEditar(artesania.id) }
-                    )
+        // Ruedita mientras carga, o error con "Reintentar" si el backend no responde (AP-15).
+        ContenidoConEstado(
+            estado = estado,
+            hayDatos = productos.isNotEmpty() || busqueda.isNotEmpty(),
+            onReintentar = { adminProductosViewModel.cargar() }
+        ) {
+            if (productos.isEmpty()) {
+                EstadoVacio(mensaje = "No hay artesanías que coincidan", ilustracion = R.drawable.ilustracion_lupa)
+            } else {
+                // Espacio abajo para que el botón "Nuevo" no tape la última fila.
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(bottom = 88.dp)
+                ) {
+                    items(productos, key = { it.id }) { artesania ->
+                        FilaProducto(
+                            artesania = artesania,
+                            categoria = adminProductosViewModel.nombreCategoria(artesania.categoriaId),
+                            onClick = { onEditar(artesania.id) }
+                        )
+                    }
                 }
             }
         }
