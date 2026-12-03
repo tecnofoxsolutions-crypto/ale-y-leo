@@ -42,7 +42,8 @@ data class FormularioRegistro(
     val password: String = "",
     val confirmacion: String = "",
     val errores: ErroresRegistro = ErroresRegistro(),
-    val errorGeneral: String? = null // por ejemplo, email o RUT repetido
+    val errorGeneral: String? = null, // por ejemplo, email o RUT repetido
+    val cargando: Boolean = false // true mientras espera al backend
 )
 
 class RegistroViewModel : ViewModel() {
@@ -60,8 +61,8 @@ class RegistroViewModel : ViewModel() {
     fun cambiarPassword(t: String) = _formulario.update { it.copy(password = t, errores = it.errores.copy(password = null)) }
     fun cambiarConfirmacion(t: String) = _formulario.update { it.copy(confirmacion = t, errores = it.errores.copy(confirmacion = null)) }
 
-    // Valida todo, crea la cuenta y deja la sesión iniciada. Devuelve true si salió bien.
-    fun registrar(): Boolean {
+    // Valida todo, crea la cuenta en el backend y deja la sesión iniciada. Devuelve true si salió bien.
+    suspend fun registrar(): Boolean {
         val f = _formulario.value
 
         val errores = validarRegistro(f)
@@ -70,9 +71,12 @@ class RegistroViewModel : ViewModel() {
             return false
         }
 
+        _formulario.update { it.copy(cargando = true, errorGeneral = null) }
         val resultado = AuthRepository.registrar(
             DatosRegistro(f.rut, f.nombre, f.email, f.telefono, f.direccion, f.comuna, f.password)
         )
+        _formulario.update { it.copy(cargando = false) }
+
         return when (resultado) {
             is ResultadoAuth.Exito -> true
             is ResultadoAuth.Error -> {

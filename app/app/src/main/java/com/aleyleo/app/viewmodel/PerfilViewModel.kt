@@ -86,6 +86,6 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
     suspend fun cerrarSesion() {
         carroRepository.carroVaciar()
         favoritoRepository.favoritosVaciar()
-        AuthRepository.cerrarSesion() // en la entrega final, aquí se borra también el token JWT
+        AuthRepository.cerrarSesion() // borra el token JWT de DataStore
     }
 }

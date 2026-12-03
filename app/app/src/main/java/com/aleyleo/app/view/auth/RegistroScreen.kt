@@ -6,6 +6,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,6 +25,7 @@ fun RegistroScreen(
 ) {
     val f by registroViewModel.formulario.collectAsStateWithLifecycle()
     val e = f.errores
+    val scope = rememberCoroutineScope() // para llamar a registrar(), que espera al backend
 
     PantallaBase(titulo = "Crear cuenta", onVolver = onVolver) {
 
@@ -40,10 +43,13 @@ fun RegistroScreen(
         f.errorGeneral?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
         Button(
-            onClick = { if (registroViewModel.registrar()) onRegistrado() },
+            onClick = {
+                scope.launch { if (registroViewModel.registrar()) onRegistrado() }
+            },
+            enabled = !f.cargando, // evita crear la cuenta dos veces
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Crear cuenta")
+            Text(if (f.cargando) "Creando cuenta..." else "Crear cuenta")
         }
     }
 }

@@ -12,6 +12,10 @@ composeBom = "2024.09.00"
 navigation = "2.9.5"
 room = "2.8.3"
 googleCodeScanner = "16.1.0"
+retrofit = "2.11.0"
+okhttp = "4.12.0"
+datastore = "1.1.7"
+coil = "2.7.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -46,6 +50,17 @@ androidx-room-compiler = { group = "androidx.room", name = "room-compiler", vers
 
 # Lector de QR (Google Code Scanner)
 google-code-scanner = { group = "com.google.android.gms", name = "play-services-code-scanner", version.ref = "googleCodeScanner" }
+
+# Conexión con el backend (Retrofit + OkHttp + Gson)
+retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
+retrofit-converter-gson = { group = "com.squareup.retrofit2", name = "converter-gson", version.ref = "retrofit" }
+okhttp-logging = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
+
+# Guardar el token de la sesión en el teléfono
+androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
+
+# Mostrar imágenes que vienen de una URL (fotos del servidor)
+coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

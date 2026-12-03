@@ -1,7 +1,6 @@
 package com.aleyleo.app
 
 import com.aleyleo.app.datos.DatosPrueba
-import com.aleyleo.app.repository.AuthRepository
 import com.aleyleo.app.util.formatoFecha
 import com.aleyleo.app.util.validarEmail
 import com.aleyleo.app.util.validarNombre
@@ -9,19 +8,14 @@ import com.aleyleo.app.util.validarPassword
 import com.aleyleo.app.util.validarRut
 import com.aleyleo.app.util.validarTelefono
 import com.aleyleo.app.viewmodel.filtrarMisPedidos
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-// Validadores (HU-01 y HU-03), Mis pedidos (HU-12) y edición del perfil.
+// Validadores (HU-01 y HU-03) y Mis pedidos (HU-12).
 class PerfilTest {
 
-    @After
-    fun limpiarSesion() {
-        AuthRepository.cerrarSesion()
-    }
 
     @Test
     fun rutValidoConYSinPuntos() {
@@ -65,18 +59,5 @@ class PerfilTest {
     @Test
     fun fechaEnFormatoChileno() {
         assertEquals("21/10/2026 18:30", formatoFecha("2026-10-21 18:30"))
-    }
-
-    @Test
-    fun actualizarPerfilCambiaLosDatosPeroNoElEmailNiElRut() {
-        AuthRepository.iniciarSesion("camila@correo.cl", "Cliente123")
-
-        val actualizado = AuthRepository.actualizarPerfil("Camila Soto Pérez", "+56 9 1111 2222", "Nueva 45", "Macul")
-
-        assertEquals("Camila Soto Pérez", actualizado!!.nombreCompleto)
-        assertEquals("+56911112222", actualizado.telefono)
-        assertEquals("camila@correo.cl", actualizado.email)
-        assertEquals("20.345.678-6", actualizado.rut)
-        assertEquals(actualizado, AuthRepository.sesion.value)
     }
 }

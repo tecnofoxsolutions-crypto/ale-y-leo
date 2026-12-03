@@ -12,6 +12,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -40,6 +42,10 @@ fun LoginScreen(
     authViewModel: AuthViewModel = viewModel()
 ) {
     val formulario by authViewModel.formulario.collectAsStateWithLifecycle()
+    val sesionExpirada by authViewModel.sesionExpirada.collectAsStateWithLifecycle()
+
+    // Para llamar funciones "suspend" (esperan al backend) desde el onClick de un botón.
+    val scope = rememberCoroutineScope()
 
     PantallaBase(titulo = "Iniciar sesión") {
 
@@ -80,20 +86,28 @@ fun LoginScreen(
             esPassword = true
         )
 
+        // El backend respondió 401 en otra pantalla: el token de 24 horas venció.
+        if (sesionExpirada) {
+            Text("Tu sesión expiró. Vuelve a iniciar sesión.", color = MaterialTheme.colorScheme.error)
+        }
+
         // Un solo mensaje para todo el formulario: no revela si falló el email o la contraseña.
         formulario.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
         Button(
             onClick = {
-                when (authViewModel.iniciarSesion()) {
-                    Rol.CLIENTE -> onEntrarCliente()
-                    Rol.ADMIN -> onEntrarAdmin()
-                    null -> Unit // el error ya quedó en el formulario
+                scope.launch {
+                    when (authViewModel.iniciarSesion()) {
+                        Rol.CLIENTE -> onEntrarCliente()
+                        Rol.ADMIN -> onEntrarAdmin()
+                        null -> Unit // el error ya quedó en el formulario
+                    }
                 }
             },
+            enabled = !formulario.cargando, // evita enviar dos veces mientras espera
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Ingresar")
+            Text(if (formulario.cargando) "Ingresando..." else "Ingresar")
         }
 
         TextButton(onClick = onIrARegistro, modifier = Modifier.fillMaxWidth()) {
@@ -104,7 +118,7 @@ fun LoginScreen(
     }
 }
 
-// Ayuda para probar la app y grabar el video (datos ficticios de DatosPrueba).
+// Ayuda para probar la app y grabar el video (usuarios ficticios que crea el DataSeeder del backend).
 @Composable
 private fun UsuariosDePrueba() {
     Card(

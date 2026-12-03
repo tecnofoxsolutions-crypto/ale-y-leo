@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import com.aleyleo.app.repository.AuthRepository
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -47,6 +49,12 @@ fun AppNavHost(
 ) {
     // Cantidad de unidades en el carro, para el número sobre el ícono "Carro".
     val cantidadCarro by carroViewModel.cantidadTotal.collectAsStateWithLifecycle()
+
+    // Si el backend responde 401 (token vencido), AuthRepository lo avisa y se vuelve al Login.
+    val sesionExpirada by AuthRepository.sesionExpirada.collectAsStateWithLifecycle()
+    LaunchedEffect(sesionExpirada) {
+        if (sesionExpirada) cerrarSesion(navController)
+    }
 
     val entradaActual by navController.currentBackStackEntryAsState()
     val rutaActual = entradaActual?.destination?.route

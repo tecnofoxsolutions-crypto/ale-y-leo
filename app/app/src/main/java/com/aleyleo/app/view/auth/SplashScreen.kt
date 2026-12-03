@@ -28,7 +28,7 @@ import com.aleyleo.app.view.componentes.VersionLogo
 
 // P01 Splash: muestra la marca y decide a dónde ir.
 // Con sesión iniciada entra directo al grafo de su rol; sin sesión va al Login (HU-02).
-// En la entrega final la sesión se recupera del token guardado en DataStore.
+// La sesión se recupera del token guardado en DataStore (AP-13).
 @Composable
 fun SplashScreen(
     onSinSesion: () -> Unit,
@@ -37,9 +37,10 @@ fun SplashScreen(
     authViewModel: AuthViewModel = viewModel()
 ) {
     // Se ejecuta una sola vez cuando la pantalla aparece.
+    // LaunchedEffect ya es una corrutina, así que puede esperar al backend.
     LaunchedEffect(Unit) {
-        delay(1500)
-        when (authViewModel.sesion.value?.rol) {
+        delay(1000) // deja ver la marca un momento
+        when (authViewModel.recuperarSesion()) {
             Rol.CLIENTE -> onCliente()
             Rol.ADMIN -> onAdmin()
             null -> onSinSesion()

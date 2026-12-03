@@ -1,98 +1,148 @@
 package com.aleyleo.app.repository
 
+import android.content.Context
 import com.aleyleo.app.datos.DatosPrueba
+import com.aleyleo.app.datos.SesionDataStore
 import com.aleyleo.app.model.DatosRegistro
 import com.aleyleo.app.model.ResultadoAuth
-import com.aleyleo.app.model.Rol
 import com.aleyleo.app.model.Usuario
+import com.aleyleo.app.remote.RetrofitCliente
+import com.aleyleo.app.remote.dto.LoginRequest
+import com.aleyleo.app.remote.dto.aModelo
+import com.aleyleo.app.remote.esNoAutenticado
+import com.aleyleo.app.remote.mensajeDeError
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-// Repositorio de autenticación. En la E2 valida contra DatosPrueba (en memoria);
-// en la entrega final llamará a POST /api/auth/login y /registro y guardará el token JWT.
+// Repositorio de autenticación: login, registro y sesión con el backend (JWT).
+// Es un "object" para que toda la app comparta la misma sesión.
 object AuthRepository {
 
-    private var usuarios = DatosPrueba.usuarios
-    private var contrasenas = DatosPrueba.contrasenas // email -> contraseña (solo de desarrollo)
+    private val api = RetrofitCliente.api
+
+    // Dónde se guarda la sesión en el teléfono. Se crea en MainActivity con inicializar().
+    private var sesionDataStore: SesionDataStore? = null
 
     // Usuario con sesión iniciada (null = nadie conectado).
     private val _sesion = MutableStateFlow<Usuario?>(null)
     val sesion: StateFlow<Usuario?> = _sesion.asStateFlow()
 
-    // POST /api/auth/login (HU-02): devuelve el usuario si email y contraseña son correctos; si no, null.
-    fun iniciarSesion(email: String, password: String): Usuario? {
-        val usuario = usuarios.find { it.email.equals(email.trim(), ignoreCase = true) }
+    // true cuando el backend respondió 401: AppNavHost lo observa y vuelve al Login.
+    private val _sesionExpirada = MutableStateFlow(false)
+    val sesionExpirada: StateFlow<Boolean> = _sesionExpirada.asStateFlow()
 
-        if (usuario != null && contrasenas[usuario.email] == password) {
-            _sesion.value = usuario
-            return usuario
+    // Token JWT de la sesión actual. AuthInterceptor lo agrega a cada petición.
+    // @Volatile: lo leen los hilos de OkHttp, así siempre ven el valor más reciente.
+    @Volatile
+    var token: String? = null
+        private set
+
+    // DataStore necesita un Context; se usa el de la aplicación (no el de una pantalla).
+    fun inicializar(context: Context) {
+        if (sesionDataStore == null) {
+            sesionDataStore = SesionDataStore(context.applicationContext)
         }
-        return null
+    }
+
+    // POST /api/auth/login (HU-02). Si las credenciales son malas, el backend responde 401
+    // con "Email o contraseña incorrectos" y ese mensaje vuelve en el Error.
+    suspend fun iniciarSesion(email: String, password: String): ResultadoAuth {
+        return try {
+            val respuesta = api.login(LoginRequest(email.trim(), password))
+            abrirSesion(respuesta.token)
+        } catch (e: Exception) {
+            token = null // si falló a medias, no queda un token suelto
+            ResultadoAuth.Error(mensajeDeError(e))
+        }
     }
 
     // POST /api/auth/registro (HU-01): crea un CLIENTE y deja la sesión iniciada.
-    // Si el email o el RUT ya existen, responde el error (en el backend es un 409).
-    fun registrar(datos: DatosRegistro): ResultadoAuth {
-        val email = datos.email.trim().lowercase()
-        val rut = normalizarRut(datos.rut)
-
-        if (usuarios.any { it.email.equals(email, ignoreCase = true) }) {
-            return ResultadoAuth.Error("Ya existe una cuenta con ese email")
-        }
-        if (usuarios.any { normalizarRut(it.rut) == rut }) {
-            return ResultadoAuth.Error("Ya existe una cuenta con ese RUT")
-        }
-
-        val nuevo = Usuario(
-            id = (usuarios.maxOfOrNull { it.id } ?: 0) + 1,
-            rut = datos.rut.trim().uppercase(),
+    // Email o RUT repetido: el backend responde 409 y se muestra su mensaje.
+    suspend fun registrar(datos: DatosRegistro): ResultadoAuth {
+        val limpios = datos.copy(
+            rut = datos.rut.trim(),
             nombreCompleto = datos.nombreCompleto.trim(),
-            email = email,
+            email = datos.email.trim().lowercase(),
             telefono = datos.telefono.replace(" ", ""),
             direccion = datos.direccion.trim(),
-            comuna = datos.comuna.trim(),
-            rol = Rol.CLIENTE // el registro solo crea clientes; la admin ya existe
+            comuna = datos.comuna.trim()
         )
-        usuarios = usuarios + nuevo
-        contrasenas = contrasenas + (email to datos.password) // en el backend se guarda con BCrypt
-        _sesion.value = nuevo
-        return ResultadoAuth.Exito(nuevo)
+        return try {
+            val respuesta = api.registro(limpios)
+            abrirSesion(respuesta.token)
+        } catch (e: Exception) {
+            token = null // si falló a medias, no queda un token suelto
+            ResultadoAuth.Error(mensajeDeError(e))
+        }
+    }
+
+    // Con el token nuevo pide el perfil completo (GET /api/usuarios/me) y guarda todo en DataStore.
+    private suspend fun abrirSesion(nuevoToken: String): ResultadoAuth {
+        token = nuevoToken // desde aquí AuthInterceptor ya envía el token
+        val usuario = api.obtenerPerfil().aModelo()
+        _sesion.value = usuario
+        _sesionExpirada.value = false
+        sesionDataStore?.guardar(nuevoToken, usuario)
+        return ResultadoAuth.Exito(usuario)
+    }
+
+    // Lo usa el Splash: si hay un token guardado, lo reutiliza y refresca los datos del usuario.
+    // Devuelve el usuario (para saber su rol) o null si hay que pasar por el Login.
+    suspend fun recuperarSesion(): Usuario? {
+        val guardada = sesionDataStore?.leer() ?: return null
+        token = guardada.token
+
+        return try {
+            val usuario = api.obtenerPerfil().aModelo()
+            _sesion.value = usuario
+            sesionDataStore?.guardar(guardada.token, usuario)
+            usuario
+        } catch (e: Exception) {
+            if (esNoAutenticado(e)) {
+                cerrarSesion() // el token venció (dura 24 horas): hay que volver a ingresar
+                null
+            } else {
+                // Backend apagado o sin internet: entra igual con los datos guardados;
+                // cada pantalla mostrará el error y el botón "Reintentar".
+                _sesion.value = guardada.usuario
+                guardada.usuario
+            }
+        }
     }
 
     // PUT /api/usuarios/me: guarda los datos editables del perfil (email y RUT no cambian).
+    // Por ahora solo cambia la sesión en memoria; en AP-14 se envía al backend.
     fun actualizarPerfil(nombreCompleto: String, telefono: String, direccion: String, comuna: String): Usuario? {
         val actual = _sesion.value ?: return null
-
         val actualizado = actual.copy(
             nombreCompleto = nombreCompleto.trim(),
             telefono = telefono.replace(" ", ""),
             direccion = direccion.trim(),
             comuna = comuna.trim()
         )
-        usuarios = usuarios.map { if (it.id == actual.id) actualizado else it }
         _sesion.value = actualizado
         return actualizado
     }
 
-    // Datos del cliente de un pedido (los ve la admin en el detalle, HU-14).
+    // Datos del cliente de un pedido (los ve la admin en el detalle, HU-14). Temporal hasta AP-14.
     fun obtenerUsuario(id: Int): Usuario? {
-        return usuarios.find { it.id == id }
+        return DatosPrueba.usuarios.find { it.id == id }
     }
 
-    fun cerrarSesion() {
+    // Cierra sesión: olvida el token y lo borra del teléfono.
+    suspend fun cerrarSesion() {
+        token = null
         _sesion.value = null
+        sesionDataStore?.borrar()
     }
 
-    // Vuelve a los datos iniciales (lo usan las pruebas unitarias).
-    fun reiniciar() {
-        usuarios = DatosPrueba.usuarios
-        contrasenas = DatosPrueba.contrasenas
+    // La llama AuthInterceptor al recibir un 401. Corre en un hilo de OkHttp, por eso
+    // solo cambia valores en memoria; el token viejo de DataStore se descarta en el próximo Splash.
+    fun sesionVencida() {
+        if (_sesion.value == null) return // todavía no había sesión (por ejemplo, en el Splash)
+        token = null
         _sesion.value = null
-    }
-
-    // "12.345.678-5" y "123456785" son el mismo RUT.
-    private fun normalizarRut(rut: String): String {
-        return rut.replace(".", "").replace("-", "").trim().uppercase()
+        _sesionExpirada.value = true
     }
 }

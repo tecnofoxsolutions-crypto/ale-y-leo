@@ -1,9 +1,21 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp) // genera el código de Room
 }
+
+// URL del backend. Por defecto http://10.0.2.2:8080/ (así ve el emulador al PC).
+// Para un teléfono real, agrega en local.properties la IP del PC en la red local, por ejemplo:
+//   urlApi=http://192.168.1.5:8080/
+// local.properties no se sube al repositorio: cada integrante pone su propia IP.
+val propiedadesLocales = Properties().apply {
+    val archivo = rootProject.file("local.properties")
+    if (archivo.exists()) archivo.inputStream().use { load(it) }
+}
+val urlApi: String = propiedadesLocales.getProperty("urlApi") ?: "http://10.0.2.2:8080/"
 
 android {
     namespace = "com.aleyleo.app"
@@ -19,6 +31,9 @@ android {
         versionName = "0.75"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // La URL del backend queda en un solo lugar: en el código se lee como BuildConfig.URL_BASE.
+        buildConfigField("String", "URL_BASE", "\"$urlApi\"")
     }
 
     buildTypes {
@@ -39,6 +54,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true // genera la clase BuildConfig (para URL_BASE)
     }
 }
 
@@ -69,6 +85,17 @@ dependencies {
 
     // Lector de QR
     implementation(libs.google.code.scanner)
+
+    // Conexión con el backend: Retrofit arma las llamadas, Gson convierte JSON y OkHttp las envía
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
+    implementation(libs.okhttp.logging)
+
+    // Token de la sesión guardado en el teléfono
+    implementation(libs.androidx.datastore.preferences)
+
+    // Fotos del catálogo desde el servidor
+    implementation(libs.coil.compose)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
