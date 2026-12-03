@@ -1,23 +1,30 @@
 package com.aleyleo.app.repository
 
-import com.aleyleo.app.datos.DatosPrueba
 import com.aleyleo.app.model.Artesania
 import com.aleyleo.app.model.Categoria
 import com.aleyleo.app.model.ResultadoCatalogo
+import com.aleyleo.app.remote.RetrofitCliente
+import com.aleyleo.app.remote.dto.CategoriaRequest
+import com.aleyleo.app.remote.dto.aModelo
+import com.aleyleo.app.remote.dto.aRequest
+import com.aleyleo.app.remote.mensajeDeError
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-// Repositorio del catálogo. En la E2 lee de DatosPrueba (en memoria);
-// en la entrega final, por dentro llamará a la API con Retrofit.
-// Es un "object" para que todas las pantallas compartan los mismos datos.
+// Repositorio del catálogo: trae categorías y artesanías del backend con Retrofit.
+// Es un "object" para que todas las pantallas compartan los mismos datos:
+// las funciones "cargar..." llenan los StateFlow y las pantallas se redibujan solas.
+// Las reglas (nombre repetido, categoría con artesanías activas...) las aplica el backend.
 object CatalogoRepository {
 
-    private val _categorias = MutableStateFlow(DatosPrueba.categorias)
+    private val api = RetrofitCliente.api
+
+    private val _categorias = MutableStateFlow<List<Categoria>>(emptyList())
     val categorias: StateFlow<List<Categoria>> = _categorias.asStateFlow()
 
-    private val _artesanias = MutableStateFlow(DatosPrueba.artesanias)
+    private val _artesanias = MutableStateFlow<List<Artesania>>(emptyList())
     val artesanias: StateFlow<List<Artesania>> = _artesanias.asStateFlow()
 
     fun obtenerArtesania(id: Int): Artesania? {
@@ -28,92 +35,122 @@ object CatalogoRepository {
         return _categorias.value.find { it.id == id }
     }
 
-    // Lo usa el pago de un pedido. update reemplaza la lista y avisa a todas las pantallas.
-    fun descontarStock(artesaniaId: Int, cantidad: Int) {
-        _artesanias.update { lista ->
-            lista.map { if (it.id == artesaniaId) it.copy(stock = it.stock - cantidad) else it }
+    // GET /api/categorias y GET /api/artesanias (públicos: solo lo activo).
+    // Devuelve null si salió bien, o el mensaje de error para mostrarlo en pantalla.
+    suspend fun cargarCatalogo(): String? {
+        return try {
+            _categorias.value = api.categorias().map { it.aModelo() }
+            _artesanias.value = api.artesanias().map { it.aModelo() }
+            null
+        } catch (e: Exception) {
+            mensajeDeError(e)
         }
     }
 
-    // Lo usa la admin al rechazar un pedido ya pagado: devuelve las unidades al stock.
-    fun reponerStock(artesaniaId: Int, cantidad: Int) {
-        _artesanias.update { lista ->
-            lista.map { if (it.id == artesaniaId) it.copy(stock = it.stock + cantidad) else it }
+    // Admin: GET /api/admin/categorias y /api/admin/artesanias (incluyen las inactivas).
+    suspend fun cargarCatalogoAdmin(): String? {
+        return try {
+            _categorias.value = api.categoriasAdmin().map { it.aModelo() }
+            _artesanias.value = api.artesaniasAdmin().map { it.aModelo() }
+            null
+        } catch (e: Exception) {
+            mensajeDeError(e)
         }
     }
 
     // ---------- Admin: artesanías (HU-16) ----------
 
-    // POST /api/admin/artesanias (id 0) o PUT /api/admin/artesanias/{id}.
-    // Los campos ya vienen validados por el ViewModel.
-    fun guardarArtesania(artesania: Artesania): ResultadoCatalogo {
-        if (obtenerCategoria(artesania.categoriaId) == null) {
-            return ResultadoCatalogo.Error("La categoría no existe")
+    // POST /api/admin/artesanias (id 0 = nueva) o PUT /api/admin/artesanias/{id}.
+    // Los campos ya vienen validados por el ViewModel; el backend los vuelve a validar.
+    suspend fun guardarArtesania(artesania: Artesania): ResultadoCatalogo {
+        return try {
+            val guardada = if (artesania.id == 0) {
+                api.crearArtesania(artesania.aRequest())
+            } else {
+                api.editarArtesania(artesania.id, artesania.aRequest())
+            }.aModelo()
+            reemplazarArtesania(guardada)
+            ResultadoCatalogo.Exito(guardada.id)
+        } catch (e: Exception) {
+            ResultadoCatalogo.Error(mensajeDeError(e))
         }
-        if (artesania.id == 0) {
-            val nueva = artesania.copy(id = (_artesanias.value.maxOfOrNull { it.id } ?: 0) + 1)
-            _artesanias.update { it + nueva }
-            return ResultadoCatalogo.Exito(nueva.id)
-        }
-        if (obtenerArtesania(artesania.id) == null) {
-            return ResultadoCatalogo.Error("Artesanía no encontrada")
-        }
-        _artesanias.update { lista -> lista.map { if (it.id == artesania.id) artesania else it } }
-        return ResultadoCatalogo.Exito(artesania.id)
     }
 
-    // Borrado lógico: inactiva = oculta del catálogo, pero sigue existiendo.
-    fun cambiarActivoArtesania(id: Int, activo: Boolean): ResultadoCatalogo {
-        if (obtenerArtesania(id) == null) return ResultadoCatalogo.Error("Artesanía no encontrada")
-        _artesanias.update { lista -> lista.map { if (it.id == id) it.copy(activo = activo) else it } }
-        return ResultadoCatalogo.Exito(id)
+    // Borrado lógico: desactivar = DELETE (queda oculta, pero sigue existiendo);
+    // reactivar = PUT con activo = true.
+    suspend fun cambiarActivoArtesania(id: Int, activo: Boolean): ResultadoCatalogo {
+        val actual = obtenerArtesania(id) ?: return ResultadoCatalogo.Error("Artesanía no encontrada")
+        return try {
+            if (activo) {
+                api.editarArtesania(id, actual.copy(activo = true).aRequest())
+            } else {
+                api.desactivarArtesania(id)
+            }
+            reemplazarArtesania(actual.copy(activo = activo))
+            ResultadoCatalogo.Exito(id)
+        } catch (e: Exception) {
+            ResultadoCatalogo.Error(mensajeDeError(e))
+        }
+    }
+
+    // Reemplaza la artesanía en la lista (o la agrega si es nueva) para que todas las pantallas la vean.
+    fun reemplazarArtesania(artesania: Artesania) {
+        _artesanias.update { lista ->
+            if (lista.any { it.id == artesania.id }) {
+                lista.map { if (it.id == artesania.id) artesania else it }
+            } else {
+                lista + artesania
+            }
+        }
     }
 
     // ---------- Admin: categorías (HU-19) ----------
 
-    // Crear (id 0) o editar. El nombre es obligatorio y no se puede repetir.
-    fun guardarCategoria(id: Int, nombre: String, descripcion: String): ResultadoCatalogo {
-        val limpio = nombre.trim()
-        if (limpio.isEmpty()) return ResultadoCatalogo.Error("El nombre es obligatorio")
-
-        val repetida = _categorias.value.any { it.id != id && it.nombre.equals(limpio, ignoreCase = true) }
-        if (repetida) return ResultadoCatalogo.Error("Ya existe una categoría llamada \"$limpio\"")
-
-        if (id == 0) {
-            val nueva = Categoria((_categorias.value.maxOfOrNull { it.id } ?: 0) + 1, limpio, descripcion.trim())
-            _categorias.update { it + nueva }
-            return ResultadoCatalogo.Exito(nueva.id)
+    // POST /api/admin/categorias (id 0 = nueva) o PUT /api/admin/categorias/{id}.
+    // Nombre vacío o repetido: el backend responde 400 o 409 con el mensaje.
+    suspend fun guardarCategoria(id: Int, nombre: String, descripcion: String): ResultadoCatalogo {
+        val datos = CategoriaRequest(nombre.trim(), descripcion.trim())
+        return try {
+            val guardada = if (id == 0) {
+                api.crearCategoria(datos)
+            } else {
+                api.editarCategoria(id, datos)
+            }.aModelo()
+            reemplazarCategoria(guardada)
+            ResultadoCatalogo.Exito(guardada.id)
+        } catch (e: Exception) {
+            ResultadoCatalogo.Error(mensajeDeError(e))
         }
-        if (obtenerCategoria(id) == null) return ResultadoCatalogo.Error("Categoría no encontrada")
-        _categorias.update { lista ->
-            lista.map { if (it.id == id) it.copy(nombre = limpio, descripcion = descripcion.trim()) else it }
-        }
-        return ResultadoCatalogo.Exito(id)
     }
 
-    // No se puede desactivar una categoría que todavía tiene artesanías activas (en el backend, 409).
-    fun cambiarActivoCategoria(id: Int, activo: Boolean): ResultadoCatalogo {
-        if (obtenerCategoria(id) == null) return ResultadoCatalogo.Error("Categoría no encontrada")
+    // Desactivar = DELETE. Si todavía tiene artesanías activas, el backend responde 409 y se muestra su mensaje.
+    // Reactivar = PUT con activo = true.
+    suspend fun cambiarActivoCategoria(id: Int, activo: Boolean): ResultadoCatalogo {
+        val actual = obtenerCategoria(id) ?: return ResultadoCatalogo.Error("Categoría no encontrada")
+        return try {
+            if (activo) {
+                api.editarCategoria(id, CategoriaRequest(actual.nombre, actual.descripcion, activo = true))
+            } else {
+                api.desactivarCategoria(id)
+            }
+            reemplazarCategoria(actual.copy(activo = activo))
+            ResultadoCatalogo.Exito(id)
+        } catch (e: Exception) {
+            ResultadoCatalogo.Error(mensajeDeError(e))
+        }
+    }
 
-        if (!activo) {
-            val activas = artesaniasActivasEn(id)
-            if (activas > 0) {
-                return ResultadoCatalogo.Error(
-                    "No se puede desactivar: tiene $activas artesanía(s) activa(s). Desactívalas o cámbialas de categoría primero."
-                )
+    private fun reemplazarCategoria(categoria: Categoria) {
+        _categorias.update { lista ->
+            if (lista.any { it.id == categoria.id }) {
+                lista.map { if (it.id == categoria.id) categoria else it }
+            } else {
+                lista + categoria
             }
         }
-        _categorias.update { lista -> lista.map { if (it.id == id) it.copy(activo = activo) else it } }
-        return ResultadoCatalogo.Exito(id)
     }
 
     fun artesaniasActivasEn(categoriaId: Int): Int {
         return _artesanias.value.count { it.categoriaId == categoriaId && it.activo }
-    }
-
-    // Vuelve a los datos iniciales (lo usan las pruebas unitarias).
-    fun reiniciar() {
-        _categorias.value = DatosPrueba.categorias
-        _artesanias.value = DatosPrueba.artesanias
     }
 }

@@ -1,26 +1,20 @@
 package com.aleyleo.app
 
+import com.aleyleo.app.datos.DatosPrueba
 import com.aleyleo.app.model.EstadoPedido
-import com.aleyleo.app.model.ResultadoPedido
-import com.aleyleo.app.repository.CatalogoRepository
-import com.aleyleo.app.repository.PedidoRepository
+import com.aleyleo.app.remote.dto.ClienteDto
+import com.aleyleo.app.remote.dto.DetalleDto
+import com.aleyleo.app.remote.dto.PedidoDto
+import com.aleyleo.app.remote.dto.aModelo
 import com.aleyleo.app.viewmodel.contarPorEstado
 import com.aleyleo.app.viewmodel.filtrarPedidosAdmin
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 
-// Reglas de HU-14 (lista de la admin) y HU-15 (cambio de estado, tabla 5.3).
+// HU-14 (lista de la admin) y HU-15 (botones de cambio de estado, tabla 5.3).
+// Que una transición inválida se rechace y que rechazar reponga el stock lo hace el backend.
 class AdminPedidoTest {
-
-    @Before
-    @After
-    fun reiniciar() {
-        CatalogoRepository.reiniciar()
-        PedidoRepository.reiniciar()
-    }
 
     @Test
     fun soloSeOfrecenLasTransicionesDeLaTabla() {
@@ -33,39 +27,8 @@ class AdminPedidoTest {
     }
 
     @Test
-    fun recorridoCompletoHastaFinalizada() {
-        // El pedido 4 está PAGADA.
-        assertTrue(PedidoRepository.cambiarEstadoAdmin(4, EstadoPedido.RECIBIDA) is ResultadoPedido.Exito)
-        assertTrue(PedidoRepository.cambiarEstadoAdmin(4, EstadoPedido.EN_PREPARACION) is ResultadoPedido.Exito)
-        assertTrue(PedidoRepository.cambiarEstadoAdmin(4, EstadoPedido.FINALIZADA) is ResultadoPedido.Exito)
-        assertEquals(EstadoPedido.FINALIZADA, PedidoRepository.obtenerPedido(4)!!.estado)
-    }
-
-    @Test
-    fun transicionInvalidaDaErrorYNoCambiaNada() {
-        // PAGADA no puede saltar a FINALIZADA, y la admin no puede pagar un pedido GENERADA.
-        assertTrue(PedidoRepository.cambiarEstadoAdmin(4, EstadoPedido.FINALIZADA) is ResultadoPedido.Error)
-        assertTrue(PedidoRepository.cambiarEstadoAdmin(7, EstadoPedido.PAGADA) is ResultadoPedido.Error)
-        assertEquals(EstadoPedido.PAGADA, PedidoRepository.obtenerPedido(4)!!.estado)
-        assertEquals(EstadoPedido.GENERADA, PedidoRepository.obtenerPedido(7)!!.estado)
-    }
-
-    @Test
-    fun rechazarReponeElStock() {
-        // El pedido 3 (RECIBIDA) tiene 1 Aros Lapislázuli Gota (id 2) y 2 Chanchitos (id 11).
-        val arosAntes = CatalogoRepository.obtenerArtesania(2)!!.stock
-        val chanchitosAntes = CatalogoRepository.obtenerArtesania(11)!!.stock
-
-        assertTrue(PedidoRepository.cambiarEstadoAdmin(3, EstadoPedido.RECHAZADA) is ResultadoPedido.Exito)
-
-        assertEquals(EstadoPedido.RECHAZADA, PedidoRepository.obtenerPedido(3)!!.estado)
-        assertEquals(arosAntes + 1, CatalogoRepository.obtenerArtesania(2)!!.stock)
-        assertEquals(chanchitosAntes + 2, CatalogoRepository.obtenerArtesania(11)!!.stock)
-    }
-
-    @Test
     fun contadoresYFiltroDeLaLista() {
-        val pedidos = PedidoRepository.pedidos.value
+        val pedidos = DatosPrueba.pedidos
 
         val contadores = contarPorEstado(pedidos)
         assertEquals(7, contadores.values.sum())
@@ -77,11 +40,29 @@ class AdminPedidoTest {
     }
 
     @Test
-    fun elCambioSeVeEnLosContadores() {
-        PedidoRepository.cambiarEstadoAdmin(4, EstadoPedido.RECIBIDA)
+    fun unCambioDeEstadoSeVeEnLosContadores() {
+        val pedidos = DatosPrueba.pedidos.map { if (it.id == 4) it.copy(estado = EstadoPedido.RECIBIDA) else it }
 
-        val contadores = contarPorEstado(PedidoRepository.pedidos.value)
+        val contadores = contarPorEstado(pedidos)
         assertEquals(0, contadores[EstadoPedido.PAGADA])
         assertEquals(2, contadores[EstadoPedido.RECIBIDA])
+    }
+
+    @Test
+    fun pedidoDeLaAdminTraeLosDatosDelCliente() {
+        val dto = PedidoDto(
+            id = 1L, codigo = "PED-2026-0001", estado = EstadoPedido.FINALIZADA, total = 28000,
+            fechaCreacion = "2026-10-05T11:20:00", direccionDespacho = "Av. Siempre Viva 123",
+            comunaDespacho = "Providencia", notas = null,
+            detalles = listOf(DetalleDto(6L, "Paila de Cobre", 2, 14000)),
+            cliente = ClienteDto(2L, "18.432.567-5", "Sofía Valenzuela", "sofia@correo.cl", "+56987654321")
+        )
+        val pedido = dto.aModelo()
+
+        assertEquals(2, pedido.usuarioId)
+        assertEquals("Sofía Valenzuela", pedido.cliente?.nombreCompleto)
+        assertEquals("2026-10-05 11:20", pedido.fechaCreacion) // formato que usa formatoFecha
+        assertEquals(28000, pedido.total)
+        assertEquals("", pedido.notas)
     }
 }

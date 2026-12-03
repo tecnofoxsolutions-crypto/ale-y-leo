@@ -44,3 +44,11 @@ fun UsuarioDto.aModelo() = Usuario(
     rol = rol,
     fotoUrl = fotoUrl ?: ""
 )
+
+// Body de PUT /api/usuarios/me: solo estos 4 campos (el email y el RUT no se editan).
+data class ActualizarPerfilRequest(
+    val nombreCompleto: String,
+    val telefono: String,
+    val direccion: String,
+    val comuna: String
+)

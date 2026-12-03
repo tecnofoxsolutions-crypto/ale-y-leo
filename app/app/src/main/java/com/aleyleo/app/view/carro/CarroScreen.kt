@@ -38,7 +38,6 @@ import com.aleyleo.app.view.componentes.EstadoVacio
 import com.aleyleo.app.view.componentes.ImagenArtesania
 import com.aleyleo.app.view.componentes.PantallaBase
 import com.aleyleo.app.viewmodel.CarroViewModel
-import com.aleyleo.app.util.rutaFoto
 import androidx.compose.ui.draw.clip
 import com.aleyleo.app.R
 
@@ -70,6 +69,7 @@ fun CarroScreen(
                 items(items, key = { it.artesaniaId }) { item ->
                     FilaCarro(
                         item = item,
+                        imagenUrl = carroViewModel.imagenDe(item.artesaniaId),
                         onSumar = { carroViewModel.sumar(item) },
                         // En 1, el "−" pregunta antes de quitar el producto (HU-09).
                         onRestar = {
@@ -124,6 +124,7 @@ fun CarroScreen(
 @Composable
 private fun FilaCarro(
     item: ItemCarro,
+    imagenUrl: String,
     onSumar: () -> Unit,
     onRestar: () -> Unit,
     onQuitar: () -> Unit
@@ -135,7 +136,7 @@ private fun FilaCarro(
         ) {
             ImagenArtesania(
                 categoriaId = item.categoriaId,
-                imagenUrl = rutaFoto(item.artesaniaId),
+                imagenUrl = imagenUrl,
                 modifier = Modifier
                     .size(72.dp)
                     .clip(MaterialTheme.shapes.small)

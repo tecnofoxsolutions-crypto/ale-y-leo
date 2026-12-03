@@ -10,7 +10,8 @@ data class Pedido(
     val comunaDespacho: String,
     val notas: String,
     val fechaCreacion: String,
-    val detalles: List<DetallePedido>
+    val detalles: List<DetallePedido>,
+    val cliente: ClientePedido? = null // datos del cliente: solo los recibe la admin (HU-14)
 ) {
     val total: Int
         get() = detalles.sumOf { it.subtotal }
@@ -26,3 +27,11 @@ data class DetallePedido(
     val subtotal: Int
         get() = cantidad * precioUnitario
 }
+
+// Lo que la admin ve del cliente en el detalle del pedido.
+data class ClientePedido(
+    val nombreCompleto: String,
+    val rut: String,
+    val email: String,
+    val telefono: String
+)

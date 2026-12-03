@@ -47,14 +47,17 @@ fun AdminDetallePedidoScreen(
     var confirmarRechazo by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    // Envía el cambio al backend. Si la transición no es válida, responde 409 y se muestra su mensaje.
     fun cambiar(nuevo: EstadoPedido) {
-        val resultado = adminPedidosViewModel.cambiarEstado(pedidoId, nuevo)
-        if (resultado is ResultadoPedido.Error) {
-            error = resultado.mensaje
-        } else {
-            error = null
-            // La pantalla se redibuja sola con el nuevo estado; el mensaje solo lo confirma.
-            scope.launch { snackbarHostState.showSnackbar("El pedido pasó a ${nuevo.etiqueta}") }
+        scope.launch {
+            val resultado = adminPedidosViewModel.cambiarEstado(pedidoId, nuevo)
+            if (resultado is ResultadoPedido.Error) {
+                error = resultado.mensaje
+            } else {
+                error = null
+                // La pantalla se redibuja sola con el nuevo estado; el mensaje solo lo confirma.
+                snackbarHostState.showSnackbar("El pedido pasó a ${nuevo.etiqueta}")
+            }
         }
     }
 
@@ -63,7 +66,7 @@ fun AdminDetallePedidoScreen(
             EstadoVacio(mensaje = "No encontramos este pedido")
             return@PantallaBase
         }
-        val cliente = adminPedidosViewModel.cliente(pedido.usuarioId)
+        val cliente = pedido.cliente // el backend lo envía en los pedidos de la admin
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(pedido.codigo, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))

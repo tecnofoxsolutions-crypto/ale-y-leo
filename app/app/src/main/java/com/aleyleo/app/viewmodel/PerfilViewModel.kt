@@ -7,6 +7,7 @@ import com.aleyleo.app.model.Usuario
 import com.aleyleo.app.repository.AuthRepository
 import com.aleyleo.app.repository.CarroRepository
 import com.aleyleo.app.repository.FavoritoRepository
+import com.aleyleo.app.repository.PedidoRepository
 import com.aleyleo.app.util.validarComuna
 import com.aleyleo.app.util.validarDireccion
 import com.aleyleo.app.util.validarNombre
@@ -25,7 +26,9 @@ data class FormularioPerfil(
     val errorNombre: String? = null,
     val errorTelefono: String? = null,
     val errorDireccion: String? = null,
-    val errorComuna: String? = null
+    val errorComuna: String? = null,
+    val errorGeneral: String? = null, // error del backend al guardar
+    val guardando: Boolean = false // true mientras espera al backend
 )
 
 // ViewModel de Perfil (P13) y Editar perfil (P14). Lo usan el cliente y la admin.
@@ -61,8 +64,9 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
     fun cambiarDireccion(texto: String) = _formulario.update { it.copy(direccion = texto, errorDireccion = null) }
     fun cambiarComuna(texto: String) = _formulario.update { it.copy(comuna = texto, errorComuna = null) }
 
-    // Valida con las mismas reglas del registro (HU-03). Devuelve true si se guardó.
-    fun guardar(): Boolean {
+    // Valida con las mismas reglas del registro (HU-03) y envía PUT /api/usuarios/me.
+    // Devuelve true si se guardó; si el backend responde error, queda en errorGeneral.
+    suspend fun guardar(): Boolean {
         val f = _formulario.value
         val conErrores = f.copy(
             errorNombre = validarNombre(f.nombreCompleto),
@@ -78,7 +82,10 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
         ).any { it != null }
         if (hayErrores) return false
 
-        return AuthRepository.actualizarPerfil(f.nombreCompleto, f.telefono, f.direccion, f.comuna) != null
+        _formulario.update { it.copy(guardando = true, errorGeneral = null) }
+        val error = AuthRepository.actualizarPerfil(f.nombreCompleto, f.telefono, f.direccion, f.comuna)
+        _formulario.update { it.copy(guardando = false, errorGeneral = error) }
+        return error == null
     }
 
     // Cierra sesión (HU-03): borra la sesión y vacía carro y favoritos (D11).
@@ -86,6 +93,7 @@ class PerfilViewModel(application: Application) : AndroidViewModel(application) 
     suspend fun cerrarSesion() {
         carroRepository.carroVaciar()
         favoritoRepository.favoritosVaciar()
+        PedidoRepository.limpiar()
         AuthRepository.cerrarSesion() // borra el token JWT de DataStore
     }
 }

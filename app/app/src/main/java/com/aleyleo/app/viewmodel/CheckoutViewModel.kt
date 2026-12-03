@@ -91,29 +91,27 @@ class CheckoutViewModel(application: Application) : AndroidViewModel(application
             return null
         }
 
-        val usuario = AuthRepository.sesion.value
-        if (usuario == null) {
-            _formulario.update { it.copy(errorGeneral = "Debes iniciar sesión para comprar") }
-            return null
-        }
-
         // first(): lee el contenido actual del carro en Room una sola vez.
         val itemsCarro = carroRepository.items.first()
         val solicitud = itemsCarro.map { ItemSolicitud(it.artesaniaId, it.cantidad) }
 
-        return when (val resultado = PedidoRepository.crearPedido(
-            usuarioId = usuario.id,
+        _formulario.update { it.copy(errorGeneral = null) }
+
+        // El cliente lo identifica el backend por el token; aquí solo se envían los productos.
+        val resultado = PedidoRepository.crearPedido(
             items = solicitud,
             direccion = actual.direccion,
             comuna = actual.comuna,
             notas = actual.notas
-        )) {
+        )
+
+        return when (resultado) {
             is ResultadoPedido.Exito -> {
                 carroRepository.carroVaciar() // con éxito, el carro se vacía (HU-10)
                 resultado.pedido.id
             }
             is ResultadoPedido.Error -> {
-                // Si falta stock, el pedido no se crea y el carro se conserva.
+                // Si falta stock (409), el pedido no se crea y el carro se conserva.
                 _formulario.update { it.copy(errorGeneral = resultado.mensaje) }
                 null
             }

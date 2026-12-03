@@ -92,8 +92,8 @@ class FormProductoViewModel(application: Application) : AndroidViewModel(applica
         }
     }
 
-    // Valida y guarda. Devuelve true si se guardó (la pantalla vuelve a la lista).
-    fun guardar(): Boolean {
+    // Valida y guarda en el backend. Devuelve true si se guardó (la pantalla vuelve a la lista).
+    suspend fun guardar(): Boolean {
         val f = validarProducto(_formulario.value)
         _formulario.value = f
         if (f.hayErrores) return false
@@ -119,11 +119,16 @@ class FormProductoViewModel(application: Application) : AndroidViewModel(applica
     }
 
     // Desactivar la oculta del catálogo sin borrarla; reactivar la vuelve a mostrar.
-    fun cambiarActivo() {
+    // Devuelve el texto para el snackbar: la confirmación o el error del backend.
+    suspend fun cambiarActivo(): String {
         val f = _formulario.value
-        if (f.id == 0) return
-        if (repository.cambiarActivoArtesania(f.id, !f.activo) is ResultadoCatalogo.Exito) {
-            _formulario.update { it.copy(activo = !f.activo) }
+        return when (val resultado = repository.cambiarActivoArtesania(f.id, !f.activo)) {
+            is ResultadoCatalogo.Exito -> {
+                _formulario.update { it.copy(activo = !f.activo) }
+                if (f.activo) "Artesanía desactivada: ya no aparece en el catálogo"
+                else "Artesanía activada: vuelve a aparecer en el catálogo"
+            }
+            is ResultadoCatalogo.Error -> resultado.mensaje
         }
     }
 }

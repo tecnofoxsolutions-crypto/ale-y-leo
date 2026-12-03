@@ -3,8 +3,8 @@ package com.aleyleo.app.util
 import com.aleyleo.app.R
 
 // Fotos de las 20 artesanías de prueba (DI-10, de Emanuel), guardadas en res/drawable-nodpi.
-// En la E2 la app no se conecta al backend, así que la ruta "/uploads/art-6.jpg" se traduce
-// a la foto local art_6. En la entrega final la foto llegará desde el servidor.
+// Las fotos llegan desde el servidor; estas copias locales se muestran mientras carga
+// la imagen o si el servidor no responde (respaldo).
 private val fotos = mapOf(
     1 to R.drawable.art_1, 2 to R.drawable.art_2, 3 to R.drawable.art_3, 4 to R.drawable.art_4,
     5 to R.drawable.art_5, 6 to R.drawable.art_6, 7 to R.drawable.art_7, 8 to R.drawable.art_8,

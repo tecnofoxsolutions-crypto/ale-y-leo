@@ -57,6 +57,7 @@ fun FormProductoScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    var guardando by remember { mutableStateOf(false) }
 
     LaunchedEffect(artesaniaId) {
         if (!esNuevo) formProductoViewModel.cargar(artesaniaId)
@@ -132,7 +133,15 @@ fun FormProductoScreen(
         formulario.errorGeneral?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
         Button(
-            onClick = { if (formProductoViewModel.guardar()) onVolver() },
+            onClick = {
+                guardando = true
+                scope.launch {
+                    val guardado = formProductoViewModel.guardar()
+                    guardando = false
+                    if (guardado) onVolver()
+                }
+            },
+            enabled = !guardando, // evita crear el producto dos veces
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(if (esNuevo) "Crear producto" else "Guardar cambios")
@@ -150,13 +159,9 @@ fun FormProductoScreen(
             }
             OutlinedButton(
                 onClick = {
-                    val desactivando = formulario.activo
-                    formProductoViewModel.cambiarActivo()
                     scope.launch {
-                        snackbarHostState.showSnackbar(
-                            if (desactivando) "Artesanía desactivada: ya no aparece en el catálogo"
-                            else "Artesanía activada: vuelve a aparecer en el catálogo"
-                        )
+                        val mensaje = formProductoViewModel.cambiarActivo()
+                        snackbarHostState.showSnackbar(mensaje)
                     }
                 },
                 colors = if (formulario.activo) {

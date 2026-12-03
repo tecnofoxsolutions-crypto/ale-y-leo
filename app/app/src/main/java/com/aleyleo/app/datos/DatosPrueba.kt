@@ -8,7 +8,7 @@ import com.aleyleo.app.model.Pedido
 import com.aleyleo.app.model.Rol
 import com.aleyleo.app.model.Usuario
 
-// Datos ficticios para la E2 (la app todavía no se conecta al backend).
+// Datos ficticios de ejemplo: los usan los @Preview y las pruebas unitarias (la app real lee del backend).
 // Son los mismos que cargará el DataSeeder del backend (sección 5.4).
 object DatosPrueba {
 

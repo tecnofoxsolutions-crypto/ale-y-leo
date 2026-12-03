@@ -1,7 +1,7 @@
 package com.aleyleo.app.repository
 
 import android.content.Context
-import com.aleyleo.app.datos.DatosPrueba
+import com.aleyleo.app.remote.dto.ActualizarPerfilRequest
 import com.aleyleo.app.datos.SesionDataStore
 import com.aleyleo.app.model.DatosRegistro
 import com.aleyleo.app.model.ResultadoAuth
@@ -112,22 +112,26 @@ object AuthRepository {
     }
 
     // PUT /api/usuarios/me: guarda los datos editables del perfil (email y RUT no cambian).
-    // Por ahora solo cambia la sesión en memoria; en AP-14 se envía al backend.
-    fun actualizarPerfil(nombreCompleto: String, telefono: String, direccion: String, comuna: String): Usuario? {
-        val actual = _sesion.value ?: return null
-        val actualizado = actual.copy(
+    // Devuelve null si salió bien, o el mensaje de error del backend.
+    suspend fun actualizarPerfil(nombreCompleto: String, telefono: String, direccion: String, comuna: String): String? {
+        val datos = ActualizarPerfilRequest(
             nombreCompleto = nombreCompleto.trim(),
             telefono = telefono.replace(" ", ""),
             direccion = direccion.trim(),
             comuna = comuna.trim()
         )
-        _sesion.value = actualizado
-        return actualizado
+        return try {
+            actualizarSesion(api.actualizarPerfil(datos).aModelo())
+            null
+        } catch (e: Exception) {
+            mensajeDeError(e)
+        }
     }
 
-    // Datos del cliente de un pedido (los ve la admin en el detalle, HU-14). Temporal hasta AP-14.
-    fun obtenerUsuario(id: Int): Usuario? {
-        return DatosPrueba.usuarios.find { it.id == id }
+    // Cambia el usuario de la sesión (en memoria y en DataStore) con lo que respondió el backend.
+    private suspend fun actualizarSesion(usuario: Usuario) {
+        _sesion.value = usuario
+        token?.let { sesionDataStore?.guardar(it, usuario) }
     }
 
     // Cierra sesión: olvida el token y lo borra del teléfono.

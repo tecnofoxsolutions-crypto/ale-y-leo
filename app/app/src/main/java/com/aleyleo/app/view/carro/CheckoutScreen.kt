@@ -75,7 +75,7 @@ fun CheckoutScreen(
             modifier = Modifier.fillMaxWidth()
         )
 
-        // Error del "servidor", por ejemplo falta de stock (HU-10).
+        // Error del backend, por ejemplo falta de stock (409, HU-10).
         formulario.errorGeneral?.let { mensaje ->
             Text(mensaje, color = MaterialTheme.colorScheme.error)
         }

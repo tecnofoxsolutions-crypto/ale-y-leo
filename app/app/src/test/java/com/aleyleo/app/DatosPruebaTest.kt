@@ -3,8 +3,6 @@ package com.aleyleo.app
 import com.aleyleo.app.datos.DatosPrueba
 import com.aleyleo.app.model.EstadoPedido
 import com.aleyleo.app.model.Rol
-import com.aleyleo.app.repository.CatalogoRepository
-import com.aleyleo.app.repository.PedidoRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -42,13 +40,13 @@ class DatosPruebaTest {
 
     @Test
     fun totalDelPedidoEsLaSumaDeSubtotales() {
-        val pedido = PedidoRepository.obtenerPedido(7)!!
+        val pedido = DatosPrueba.pedidos.first { it.id == 7 }
         assertEquals(28500 + 2 * 13500, pedido.total)
     }
 
     @Test
-    fun catalogoEncuentraArtesaniaPorId() {
-        assertEquals("Paila de Cobre", CatalogoRepository.obtenerArtesania(6)?.nombre)
-        assertNull(CatalogoRepository.obtenerArtesania(999))
+    fun laArtesania6EsLaPailaDeCobre() {
+        assertEquals("Paila de Cobre", DatosPrueba.artesanias.find { it.id == 6 }?.nombre)
+        assertNull(DatosPrueba.artesanias.find { it.id == 999 })
     }
 }

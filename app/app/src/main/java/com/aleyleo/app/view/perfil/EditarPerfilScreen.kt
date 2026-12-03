@@ -6,6 +6,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.MaterialTheme
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,6 +25,7 @@ fun EditarPerfilScreen(
 ) {
     val formulario by perfilViewModel.formulario.collectAsStateWithLifecycle()
     val usuario by perfilViewModel.sesion.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope() // para llamar a guardar(), que espera al backend
 
     PantallaBase(titulo = "Editar perfil", onVolver = onVolver) {
 
@@ -67,11 +71,17 @@ fun EditarPerfilScreen(
             error = formulario.errorComuna
         )
 
+        // Error del backend al guardar (por ejemplo, sin conexión).
+        formulario.errorGeneral?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+
         Button(
-            onClick = { if (perfilViewModel.guardar()) onVolver() },
+            onClick = {
+                scope.launch { if (perfilViewModel.guardar()) onVolver() }
+            },
+            enabled = !formulario.guardando,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Guardar")
+            Text(if (formulario.guardando) "Guardando..." else "Guardar")
         }
     }
 }

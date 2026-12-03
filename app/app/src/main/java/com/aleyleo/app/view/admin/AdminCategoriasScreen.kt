@@ -50,6 +50,7 @@ fun AdminCategoriasScreen(
 
     // null = diálogo cerrado; Categoria con id 0 = nueva; otra = editar esa.
     var enDialogo by remember { mutableStateOf<Categoria?>(null) }
+    var errorDialogo by remember { mutableStateOf<String?>(null) } // error del backend al guardar
 
     fun avisar(mensaje: String, largo: Boolean = false) {
         scope.launch {
@@ -81,12 +82,14 @@ fun AdminCategoriasScreen(
                     fila = fila,
                     onEditar = { enDialogo = fila.categoria },
                     onCambiarActivo = {
-                        when (val resultado = adminCategoriasViewModel.cambiarActivo(fila.categoria)) {
-                            // Si tiene artesanías activas no se desactiva y se explica el motivo (409).
-                            is ResultadoCatalogo.Error -> avisar(resultado.mensaje, largo = true)
-                            is ResultadoCatalogo.Exito -> avisar(
-                                if (fila.categoria.activo) "Categoría desactivada" else "Categoría activada"
-                            )
+                        scope.launch {
+                            when (val resultado = adminCategoriasViewModel.cambiarActivo(fila.categoria)) {
+                                // Si tiene artesanías activas el backend responde 409 y se muestra su mensaje.
+                                is ResultadoCatalogo.Error -> avisar(resultado.mensaje, largo = true)
+                                is ResultadoCatalogo.Exito -> avisar(
+                                    if (fila.categoria.activo) "Categoría desactivada" else "Categoría activada"
+                                )
+                            }
                         }
                     }
                 )
@@ -97,15 +100,22 @@ fun AdminCategoriasScreen(
     enDialogo?.let { categoria ->
         DialogoCategoria(
             categoria = categoria,
-            onCerrar = { enDialogo = null },
+            error = errorDialogo,
+            onCerrar = {
+                enDialogo = null
+                errorDialogo = null
+            },
             onGuardar = { nombre, descripcion ->
-                val resultado = adminCategoriasViewModel.guardar(categoria.id, nombre, descripcion)
-                if (resultado is ResultadoCatalogo.Exito) {
-                    enDialogo = null
-                    avisar(if (categoria.id == 0) "Categoría creada" else "Categoría actualizada")
-                    null
-                } else {
-                    (resultado as ResultadoCatalogo.Error).mensaje // se muestra dentro del diálogo
+                scope.launch {
+                    val resultado = adminCategoriasViewModel.guardar(categoria.id, nombre, descripcion)
+                    if (resultado is ResultadoCatalogo.Exito) {
+                        enDialogo = null
+                        errorDialogo = null
+                        avisar(if (categoria.id == 0) "Categoría creada" else "Categoría actualizada")
+                    } else {
+                        // Nombre vacío o repetido (400 o 409): se muestra dentro del diálogo.
+                        errorDialogo = (resultado as ResultadoCatalogo.Error).mensaje
+                    }
                 }
             }
         )
@@ -143,28 +153,28 @@ private fun FilaCategoriaCard(fila: FilaCategoria, onEditar: () -> Unit, onCambi
     }
 }
 
-// Diálogo para crear o editar. onGuardar devuelve el mensaje de error, o null si se guardó.
+// Diálogo para crear o editar. "error" es el mensaje del backend si no se pudo guardar.
 @Composable
 private fun DialogoCategoria(
     categoria: Categoria,
     onCerrar: () -> Unit,
-    onGuardar: (nombre: String, descripcion: String) -> String?
+    error: String?,
+    onGuardar: (nombre: String, descripcion: String) -> Unit
 ) {
     var nombre by remember { mutableStateOf(categoria.nombre) }
     var descripcion by remember { mutableStateOf(categoria.descripcion) }
-    var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onCerrar,
         title = { Text(if (categoria.id == 0) "Nueva categoría" else "Editar categoría") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                CampoTexto(nombre, { nombre = it; error = null }, "Nombre", error)
+                CampoTexto(nombre, { nombre = it }, "Nombre", error)
                 CampoTexto(descripcion, { descripcion = it }, "Descripción (opcional)", null, lineas = 2)
             }
         },
         confirmButton = {
-            TextButton(onClick = { error = onGuardar(nombre, descripcion) }) { Text("Guardar") }
+            TextButton(onClick = { onGuardar(nombre, descripcion) }) { Text("Guardar") }
         },
         dismissButton = {
             TextButton(onClick = onCerrar) { Text("Cancelar") }

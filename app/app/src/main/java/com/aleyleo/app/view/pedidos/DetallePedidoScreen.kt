@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,11 +40,12 @@ fun DetallePedidoScreen(
     val pedidos by pedidosViewModel.pedidos.collectAsStateWithLifecycle()
     val sesion by pedidosViewModel.sesion.collectAsStateWithLifecycle()
 
-    // Un cliente solo ve sus propios pedidos (en el backend: 403 si es ajeno).
+    // Un cliente solo ve sus propios pedidos (el backend solo le envía los suyos).
     val pedido = pedidos.find { it.id == pedidoId && it.usuarioId == sesion?.id }
 
     var confirmarCancelar by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope() // para cancelar, que espera al backend
 
     PantallaBase(titulo = "Detalle del pedido", onVolver = onVolver) {
         if (pedido == null) {
@@ -91,9 +94,11 @@ fun DetallePedidoScreen(
             confirmButton = {
                 TextButton(onClick = {
                     confirmarCancelar = false
-                    val resultado = pedidosViewModel.cancelar(pedido.id)
-                    if (resultado is ResultadoPedido.Error) error = resultado.mensaje
-                    // Si salió bien, la pantalla se redibuja sola con el estado CANCELADA.
+                    scope.launch {
+                        val resultado = pedidosViewModel.cancelar(pedido.id)
+                        if (resultado is ResultadoPedido.Error) error = resultado.mensaje
+                        // Si salió bien, la pantalla se redibuja sola con el estado CANCELADA.
+                    }
                 }) { Text("Sí, cancelar") }
             },
             dismissButton = {

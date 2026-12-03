@@ -10,7 +10,7 @@ import com.aleyleo.app.model.Favorito
 import com.aleyleo.app.model.ItemCarro
 
 // Base de datos local del teléfono. Solo guarda favoritos y carro;
-// el catálogo y los pedidos vienen del backend (en la E2, de DatosPrueba).
+// el catálogo y los pedidos vienen del backend.
 @Database(
     entities = [Favorito::class, ItemCarro::class],
     version = 1,

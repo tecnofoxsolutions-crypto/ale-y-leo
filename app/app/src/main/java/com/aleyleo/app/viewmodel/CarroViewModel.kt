@@ -7,6 +7,8 @@ import com.aleyleo.app.database.AppDatabase
 import com.aleyleo.app.model.Artesania
 import com.aleyleo.app.model.ItemCarro
 import com.aleyleo.app.repository.CarroRepository
+import com.aleyleo.app.repository.CatalogoRepository
+import com.aleyleo.app.util.rutaFoto
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -90,6 +92,11 @@ class CarroViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.itemEliminar(item.artesaniaId)
         }
+    }
+
+    // Foto del producto: la del catálogo del backend (el carro en Room solo guarda el id).
+    fun imagenDe(artesaniaId: Int): String {
+        return CatalogoRepository.obtenerArtesania(artesaniaId)?.imagenUrl ?: rutaFoto(artesaniaId)
     }
 
     private fun guardar(item: ItemCarro) {

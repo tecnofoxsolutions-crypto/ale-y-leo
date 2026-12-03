@@ -73,7 +73,7 @@ fun AdminPedidosScreen(
                     FilaPedido(
                         pedido = pedido,
                         onClick = { onVerPedido(pedido.id) },
-                        subtitulo = adminPedidosViewModel.cliente(pedido.usuarioId)?.nombreCompleto
+                        subtitulo = pedido.cliente?.nombreCompleto
                     )
                 }
             }

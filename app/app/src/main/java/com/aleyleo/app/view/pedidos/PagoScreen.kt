@@ -12,6 +12,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +42,8 @@ fun PagoScreen(
 
     var error by remember { mutableStateOf<String?>(null) }
     var confirmarCancelar by remember { mutableStateOf(false) }
+    var enviando by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope() // pagar y cancelar esperan al backend
 
     if (pedido == null) {
         PantallaBase(titulo = "Pago") { EstadoVacio(mensaje = "No encontramos este pedido") }
@@ -79,12 +83,16 @@ fun PagoScreen(
 
         Button(
             onClick = {
-                when (val resultado = pedidosViewModel.pagar(pedido.id)) {
-                    is ResultadoPedido.Exito -> onPagado(pedido.id)
-                    is ResultadoPedido.Error -> error = resultado.mensaje
+                enviando = true
+                scope.launch {
+                    when (val resultado = pedidosViewModel.pagar(pedido.id)) {
+                        is ResultadoPedido.Exito -> onPagado(pedido.id)
+                        is ResultadoPedido.Error -> error = resultado.mensaje
+                    }
+                    enviando = false
                 }
             },
-            enabled = puedePagar,
+            enabled = puedePagar && !enviando, // evita pagar dos veces
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Pagar ${formatoClp(pedido.total)}")
@@ -107,9 +115,11 @@ fun PagoScreen(
             confirmButton = {
                 TextButton(onClick = {
                     confirmarCancelar = false
-                    when (val resultado = pedidosViewModel.cancelar(pedido.id)) {
-                        is ResultadoPedido.Exito -> onCancelado()
-                        is ResultadoPedido.Error -> error = resultado.mensaje
+                    scope.launch {
+                        when (val resultado = pedidosViewModel.cancelar(pedido.id)) {
+                            is ResultadoPedido.Exito -> onCancelado()
+                            is ResultadoPedido.Error -> error = resultado.mensaje
+                        }
                     }
                 }) { Text("Sí, cancelar") }
             },

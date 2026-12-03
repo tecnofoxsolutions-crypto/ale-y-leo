@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.aleyleo.app.model.Artesania
 import com.aleyleo.app.model.Categoria
+import com.aleyleo.app.model.EstadoDatos
+import com.aleyleo.app.model.estadoDesde
 import com.aleyleo.app.repository.CatalogoRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -11,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 // Todo lo que la pantalla del catálogo necesita para dibujarse.
 data class CatalogoUiState(
@@ -24,6 +27,10 @@ data class CatalogoUiState(
 class CatalogoViewModel : ViewModel() {
 
     private val repository = CatalogoRepository
+
+    // Cargando, Listo o Error: lo usa la pantalla para mostrar la ruedita o el "Reintentar".
+    private val _estado = MutableStateFlow<EstadoDatos>(EstadoDatos.Cargando)
+    val estado: StateFlow<EstadoDatos> = _estado.asStateFlow()
 
     // Todas las artesanías sin filtrar (el Detalle la observa para ver el stock al día).
     val artesanias: StateFlow<List<Artesania>> = repository.artesanias
@@ -52,6 +59,19 @@ class CatalogoViewModel : ViewModel() {
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = CatalogoUiState()
     )
+
+    // init: se ejecuta al crear el ViewModel, o sea, al abrir la pantalla.
+    init {
+        cargar()
+    }
+
+    // Pide el catálogo al backend. También lo llama el botón "Reintentar".
+    fun cargar() {
+        viewModelScope.launch {
+            _estado.value = EstadoDatos.Cargando
+            _estado.value = estadoDesde(repository.cargarCatalogo())
+        }
+    }
 
     fun seleccionarCategoria(categoriaId: Int?) {
         _categoriaSeleccionada.value = categoriaId
