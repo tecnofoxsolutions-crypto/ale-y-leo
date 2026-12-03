@@ -1,22 +1,16 @@
 package com.aleyleo.app.view.admin
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
@@ -38,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aleyleo.app.model.Categoria
+import com.aleyleo.app.view.componentes.BotonesFoto
 import com.aleyleo.app.view.componentes.CampoTexto
 import com.aleyleo.app.view.componentes.ImagenArtesania
 import com.aleyleo.app.view.componentes.PantallaBase
@@ -63,11 +58,6 @@ fun FormProductoScreen(
         if (!esNuevo) formProductoViewModel.cargar(artesaniaId)
     }
 
-    // Selector de fotos de Android: no necesita pedir permisos.
-    val elegirFoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) formProductoViewModel.elegirImagen(uri)
-    }
-
     PantallaBase(
         titulo = if (esNuevo) "Nuevo producto" else "Editar producto",
         onVolver = onVolver,
@@ -82,15 +72,8 @@ fun FormProductoScreen(
                 .height(200.dp)
                 .clip(RoundedCornerShape(12.dp))
         )
-        OutlinedButton(
-            onClick = {
-                elegirFoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Icon(Icons.Filled.PhotoLibrary, contentDescription = null)
-            Text("  Elegir imagen de la galería")
-        }
+        // La foto nueva se ve aquí como vista previa y se sube al servidor al tocar Guardar (AP-16).
+        BotonesFoto(onFotoElegida = formProductoViewModel::elegirImagen)
         Text(
             text = formulario.errorImagen ?: "JPG o PNG, máximo 5 MB",
             style = MaterialTheme.typography.bodySmall,

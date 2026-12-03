@@ -12,12 +12,15 @@ import com.aleyleo.app.remote.dto.CrearPedidoRequest
 import com.aleyleo.app.remote.dto.LoginRequest
 import com.aleyleo.app.remote.dto.PedidoDto
 import com.aleyleo.app.remote.dto.UsuarioDto
+import okhttp3.MultipartBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
+import retrofit2.http.Part
 import retrofit2.http.Path
 
 // Endpoints del backend. Retrofit lee las anotaciones y arma cada petición HTTP.
@@ -41,6 +44,11 @@ interface ApiService {
 
     @PUT("api/usuarios/me")
     suspend fun actualizarPerfil(@Body datos: ActualizarPerfilRequest): UsuarioDto
+
+    // Foto de perfil (AP-16). Multipart: el archivo viaja en la parte "archivo", como pide el backend.
+    @Multipart
+    @POST("api/usuarios/me/foto")
+    suspend fun subirFotoPerfil(@Part archivo: MultipartBody.Part): UsuarioDto
 
     // ---------- Catálogo (públicos) ----------
 
@@ -92,6 +100,11 @@ interface ApiService {
 
     @DELETE("api/admin/artesanias/{id}")
     suspend fun desactivarArtesania(@Path("id") id: Int)
+
+    // Imagen de la artesanía (AP-16). Reemplaza la anterior en el servidor.
+    @Multipart
+    @POST("api/admin/artesanias/{id}/imagen")
+    suspend fun subirImagenArtesania(@Path("id") id: Int, @Part archivo: MultipartBody.Part): ArtesaniaDto
 
     // ---------- Admin: pedidos ----------
 

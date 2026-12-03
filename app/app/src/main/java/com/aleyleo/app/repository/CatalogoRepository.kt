@@ -1,5 +1,7 @@
 package com.aleyleo.app.repository
 
+import android.content.Context
+import android.net.Uri
 import com.aleyleo.app.model.Artesania
 import com.aleyleo.app.model.Categoria
 import com.aleyleo.app.model.ResultadoCatalogo
@@ -8,10 +10,14 @@ import com.aleyleo.app.remote.dto.CategoriaRequest
 import com.aleyleo.app.remote.dto.aModelo
 import com.aleyleo.app.remote.dto.aRequest
 import com.aleyleo.app.remote.mensajeDeError
+import com.aleyleo.app.util.olvidarImagenEnCache
+import com.aleyleo.app.util.parteImagen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 
 // Repositorio del catálogo: trae categorías y artesanías del backend con Retrofit.
 // Es un "object" para que todas las pantallas compartan los mismos datos:
@@ -71,6 +77,19 @@ object CatalogoRepository {
             }.aModelo()
             reemplazarArtesania(guardada)
             ResultadoCatalogo.Exito(guardada.id)
+        } catch (e: Exception) {
+            ResultadoCatalogo.Error(mensajeDeError(e))
+        }
+    }
+
+    // Sube la imagen elegida (galería o cámara) para una artesanía ya guardada (AP-16).
+    suspend fun subirImagenArtesania(context: Context, id: Int, uri: Uri): ResultadoCatalogo {
+        return try {
+            val parte = withContext(Dispatchers.IO) { parteImagen(context, uri) }
+            val guardada = api.subirImagenArtesania(id, parte).aModelo()
+            olvidarImagenEnCache(context, guardada.imagenUrl)
+            reemplazarArtesania(guardada)
+            ResultadoCatalogo.Exito(id)
         } catch (e: Exception) {
             ResultadoCatalogo.Error(mensajeDeError(e))
         }

@@ -7,6 +7,7 @@ import com.aleyleo.app.model.Artesania
 import com.aleyleo.app.model.Categoria
 import com.aleyleo.app.model.ResultadoCatalogo
 import com.aleyleo.app.repository.CatalogoRepository
+import com.aleyleo.app.util.esFotoDelTelefono
 import com.aleyleo.app.util.tamanoArchivo
 import com.aleyleo.app.util.validarImagen
 import com.aleyleo.app.util.validarObligatorio
@@ -93,6 +94,7 @@ class FormProductoViewModel(application: Application) : AndroidViewModel(applica
     }
 
     // Valida y guarda en el backend. Devuelve true si se guardó (la pantalla vuelve a la lista).
+    // Si se eligió una foto nueva, se sube después de guardar, porque necesita el id de la artesanía.
     suspend fun guardar(): Boolean {
         val f = validarProducto(_formulario.value)
         _formulario.value = f
@@ -110,12 +112,26 @@ class FormProductoViewModel(application: Application) : AndroidViewModel(applica
             activo = f.activo
         )
         return when (val resultado = repository.guardarArtesania(artesania)) {
-            is ResultadoCatalogo.Exito -> true
+            is ResultadoCatalogo.Exito -> subirImagenSiHayNueva(resultado.id, f.imagenUrl)
             is ResultadoCatalogo.Error -> {
                 _formulario.update { it.copy(errorGeneral = resultado.mensaje) }
                 false
             }
         }
+    }
+
+    // Sube la foto elegida en el teléfono (AP-16). Si falla, el producto ya quedó guardado:
+    // se guarda su id (para que "Guardar" no lo cree de nuevo) y se muestra el error.
+    private suspend fun subirImagenSiHayNueva(id: Int, imagenUrl: String): Boolean {
+        if (!esFotoDelTelefono(imagenUrl)) return true
+        val resultado = repository.subirImagenArtesania(getApplication(), id, Uri.parse(imagenUrl))
+        if (resultado is ResultadoCatalogo.Error) {
+            _formulario.update {
+                it.copy(id = id, errorGeneral = "El producto se guardó, pero la imagen no: ${resultado.mensaje}")
+            }
+            return false
+        }
+        return true
     }
 
     // Desactivar la oculta del catálogo sin borrarla; reactivar la vuelve a mostrar.

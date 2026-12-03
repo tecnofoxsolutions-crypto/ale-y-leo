@@ -1,6 +1,7 @@
 package com.aleyleo.app.repository
 
 import android.content.Context
+import android.net.Uri
 import com.aleyleo.app.remote.dto.ActualizarPerfilRequest
 import com.aleyleo.app.datos.SesionDataStore
 import com.aleyleo.app.model.DatosRegistro
@@ -11,9 +12,13 @@ import com.aleyleo.app.remote.dto.LoginRequest
 import com.aleyleo.app.remote.dto.aModelo
 import com.aleyleo.app.remote.esNoAutenticado
 import com.aleyleo.app.remote.mensajeDeError
+import com.aleyleo.app.util.olvidarImagenEnCache
+import com.aleyleo.app.util.parteImagen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 
 // Repositorio de autenticación: login, registro y sesión con el backend (JWT).
 // Es un "object" para que toda la app comparta la misma sesión.
@@ -122,6 +127,19 @@ object AuthRepository {
         )
         return try {
             actualizarSesion(api.actualizarPerfil(datos).aModelo())
+            null
+        } catch (e: Exception) {
+            mensajeDeError(e)
+        }
+    }
+
+    // Sube la foto de perfil (AP-16). Devuelve null si salió bien, o el mensaje de error.
+    suspend fun subirFoto(context: Context, uri: Uri): String? {
+        return try {
+            val parte = withContext(Dispatchers.IO) { parteImagen(context, uri) }
+            val usuario = api.subirFotoPerfil(parte).aModelo()
+            olvidarImagenEnCache(context, usuario.fotoUrl)
+            actualizarSesion(usuario)
             null
         } catch (e: Exception) {
             mensajeDeError(e)
